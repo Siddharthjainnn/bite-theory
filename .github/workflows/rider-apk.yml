@@ -1,0 +1,99 @@
+# Builds the Bites Theory Rider Android app (rider-app/): the .aab for the
+# Google Play Console and an .apk for direct installs, both under GitHub → Releases. Runs when rider-app/ changes on main, or by hand:
+# Actions → "Rider app (APK)" → Run workflow.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   RIDER_KEYSTORE_BASE64    the signing key, base64
+#   RIDER_KEYSTORE_PASSWORD  its password
+name: Rider app (APK)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'rider-app/**'
+      - '.github/workflows/rider-apk.yml'
+
+permissions:
+  contents: write   # create the release that holds the APK
+
+concurrency:
+  group: rider-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: rider-app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: rider-app/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Capacitor
+        run: npm ci --no-audit --no-fund
+
+      - name: Copy config and plugins into the Android project
+        run: npx cap sync android
+
+      - name: Load the signing key
+        env:
+          KS: ${{ secrets.RIDER_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.RIDER_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KS" ] || [ -z "$PW" ]; then
+            echo "::error::Add the RIDER_KEYSTORE_BASE64 and RIDER_KEYSTORE_PASSWORD secrets first (see rider-app/README.md)."
+            exit 1
+          fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/rider.jks"
+          echo "RIDER_KEYSTORE_FILE=$RUNNER_TEMP/rider.jks" >> "$GITHUB_ENV"
+
+      - name: Build the Play Store bundle (.aab) and the APK
+        working-directory: rider-app/android
+        env:
+          RIDER_KEYSTORE_PASSWORD: ${{ secrets.RIDER_KEYSTORE_PASSWORD }}
+          RIDER_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease
+
+      - name: Name the files
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/BitesTheoryRider-v1.0.${{ github.run_number }}.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/BitesTheoryRider.apk"
+          cp out/BitesTheoryRider.apk "out/BitesTheoryRider-v1.0.${{ github.run_number }}.apk"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BitesTheoryRider-v1.0.${{ github.run_number }}
+          path: |
+            rider-app/out/BitesTheoryRider-v1.0.${{ github.run_number }}.aab
+            rider-app/out/BitesTheoryRider-v1.0.${{ github.run_number }}.apk
+
+      - name: Publish under Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: v1.0.${{ github.run_number }}
+        run: |
+          gh release create "rider-$V" \
+            "out/BitesTheoryRider-$V.aab" out/BitesTheoryRider.apk "out/BitesTheoryRider-$V.apk" \
+            --title "Bites Theory Rider $V" \
+            --notes "Rider app $V. Play Store: upload BitesTheoryRider-$V.aab in Play Console. Direct install: BitesTheoryRider.apk." \
+            --target "${{ github.sha }}"

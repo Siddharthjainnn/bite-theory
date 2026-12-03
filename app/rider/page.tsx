@@ -10,6 +10,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { C, money, API_BASE, ApiOrder } from '../lib/bite';
 import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
+import {
+  askNotificationPermission, inRiderApp, nativeSend, openAppSettings, startNativeGps,
+} from '../lib/riderNative';
 
 /* Owner decision (cost control): 15s pings — the original cadence, reverted
    from 5s. Fewer requests; the customer map still glides the marker between
@@ -17,6 +20,12 @@ import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
 const PING_MS = 15000;
 const REFRESH_MS = 12000;
 const LS_RIDER = 'bt_rider_v1';
+/* Google Play: riders must see and accept the location disclosure once,
+   before the app asks Android for location. */
+const LS_LOC_OK = 'bt_rider_loc_disclosure_v1';
+function locDisclosureAccepted(): boolean {
+  try { return localStorage.getItem(LS_LOC_OK) === '1'; } catch { return false; }
+}
 
 interface Rider {
   id: number; name: string; mobile: string; vehicleNo?: string; isAvailable?: boolean;
@@ -143,6 +152,11 @@ export default function RiderPage() {
   const [earnings, setEarnings] = useState<RiderEarnings | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const watchId = useRef<number | null>(null);
+  const nativeStop = useRef<(() => void) | null>(null);
+  const [gpsDenied, setGpsDenied] = useState(false);
+  /* bumped when the rider comes back from Settings, to restart app GPS */
+  const [gpsRetry, setGpsRetry] = useState(0);
+  const [needDisclosure, setNeedDisclosure] = useState(false);
   const lastPing = useRef(0);
   const lastPos = useRef<{ lat: number; lng: number } | null>(null);
 
@@ -180,11 +194,13 @@ export default function RiderPage() {
     return () => clearInterval(t);
   }, [rider, refresh]);
 
-  /* GPS ping while any active delivery */
+  /* GPS ping while any active delivery. Keyed on "is a delivery active", not
+     on the order list itself: the list is refetched every 12s, and restarting
+     the watch on every poll would restart the app's location service too. */
+  const deliveryActive = useMemo(() => mine.some((o) =>
+    ['assigned_to_delivery', 'out_for_delivery', 'arriving_soon'].includes(o.status)), [mine]);
   useEffect(() => {
-    const active = mine.some((o) =>
-      ['assigned_to_delivery', 'out_for_delivery', 'arriving_soon'].includes(o.status));
-    if (!rider || !active) {
+    if (!rider || !deliveryActive) {
       if (watchId.current != null) {
         navigator.geolocation.clearWatch(watchId.current);
         watchId.current = null;
@@ -192,7 +208,39 @@ export default function RiderPage() {
       setGpsOn(false);
       return;
     }
-    if (watchId.current != null) return; // already watching
+    if (watchId.current != null || nativeStop.current) return; // already watching
+
+    /* Inside the Bites Theory Rider app: native GPS that keeps running with
+       the screen locked or Google Maps open, pinged via native HTTP. */
+    if (inRiderApp()) {
+      if (!locDisclosureAccepted()) { setNeedDisclosure(true); return; }
+      let cancelled = false;
+      askNotificationPermission().finally(() => {
+        if (cancelled) return;
+        startNativeGps(
+          (f) => {
+            setGpsOn(true); setGpsDenied(false);
+            lastPos.current = { lat: f.lat, lng: f.lng };
+            const now = Date.now();
+            if (now - lastPing.current < PING_MS) return; // throttle
+            lastPing.current = now;
+            nativeSend(
+              `${API_BASE}/delivery-partners/${rider.id}/location`, 'PATCH',
+              { 'x-rider-token': riderToken() }, { lat: f.lat, lng: f.lng },
+            ).catch(() => { /* retry next ping */ });
+          },
+          () => { setGpsOn(false); setGpsDenied(true); },
+        ).then((stop) => {
+          if (cancelled) stop(); else nativeStop.current = stop;
+        });
+      });
+      return () => {
+        cancelled = true;
+        nativeStop.current?.();
+        nativeStop.current = null;
+      };
+    }
+
     if (!navigator.geolocation) return;
     watchId.current = navigator.geolocation.watchPosition(
       (pos) => {
@@ -215,7 +263,17 @@ export default function RiderPage() {
         watchId.current = null;
       }
     };
-  }, [rider, mine]);
+  }, [rider, deliveryActive, gpsRetry]);
+
+  /* App: back from Settings after allowing location → start GPS again. */
+  useEffect(() => {
+    if (!gpsDenied) return;
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setGpsRetry((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [gpsDenied]);
 
   async function login() {
     setErr(''); setBusy(true);
@@ -354,6 +412,9 @@ export default function RiderPage() {
           </button>
           {err && <div style={{ color: '#c0392b', fontSize: 12.5, marginTop: 8, fontWeight: 600 }}>{err}</div>}
         </div>
+        <div style={{ textAlign: 'center', fontSize: 12, marginTop: 4 }}>
+          <a href="/rider/privacy" style={{ color: C.muted }}>Privacy policy</a>
+        </div>
       </div>
     );
   }
@@ -374,6 +435,17 @@ export default function RiderPage() {
       </div>
 
       {err && <div style={{ ...card, color: '#c0392b', fontWeight: 600, fontSize: 13 }}>{err}</div>}
+
+      {gpsDenied && deliveryActive && (
+        <div style={{ ...card, background: '#fff8e6', border: '1px solid #f3e3b3', fontSize: 13 }}>
+          <b>📍 Location is off</b>
+          <div style={{ color: C.muted, margin: '4px 0 10px' }}>
+            The customer can&apos;t see you on the map. Turn on Location (GPS) on the phone and
+            allow it for Bites Theory Rider, then come back to this screen.
+          </div>
+          <button style={btn(C.green)} onClick={openAppSettings}>Open settings</button>
+        </div>
+      )}
 
       {/* ── earnings (§4.2) + COD cash (§4.3) + history (§4.4) ── */}
       {earnings && (
@@ -718,6 +790,52 @@ export default function RiderPage() {
                 </button>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* App only: location disclosure, shown once before Android's permission prompt */}
+      {needDisclosure && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 70, background: 'rgba(4,22,15,.6)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20,
+        }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="loc-title" style={{
+            background: '#fff', borderRadius: 20, padding: 22, width: '100%', maxWidth: 360,
+            boxShadow: '0 20px 50px rgba(0,0,0,.35)', fontSize: 14, lineHeight: 1.55,
+          }}>
+            <div style={{ fontSize: 34 }}>📍</div>
+            <div id="loc-title" style={{ fontWeight: 800, fontSize: 17, margin: '6px 0 8px' }}>
+              Share your location during deliveries
+            </div>
+            <p style={{ margin: '0 0 10px' }}>
+              Bites Theory Rider collects your location to show customers where their order is
+              and to confirm delivery, <b>even when the app is closed or not in use</b>, while
+              you have an active delivery.
+            </p>
+            <p style={{ margin: '0 0 14px', color: C.muted, fontSize: 13 }}>
+              It stops automatically when the delivery is done. A &quot;sharing location&quot;
+              notification is shown the whole time. <a href="/rider/privacy" style={{ color: C.greenDeep }}>Privacy policy</a>
+            </p>
+            <button
+              style={{ ...btn(C.green), width: '100%', fontSize: 15 }}
+              onClick={() => {
+                try { localStorage.setItem(LS_LOC_OK, '1'); } catch { /* private mode */ }
+                setNeedDisclosure(false);
+                setGpsRetry((n) => n + 1);
+              }}
+            >
+              Continue
+            </button>
+            <button
+              onClick={() => { setNeedDisclosure(false); setGpsDenied(true); }}
+              style={{
+                width: '100%', marginTop: 8, background: 'none', border: 'none',
+                color: C.muted, fontWeight: 700, fontSize: 13, cursor: 'pointer', padding: 8,
+              }}
+            >
+              Not now
+            </button>
           </div>
         </div>
       )}

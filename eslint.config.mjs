@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Android rider app (Capacitor project, built on GitHub Actions)
+    "rider-app/**",
   ]),
 ]);
 

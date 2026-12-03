@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bites Theory Rider</title>
+<style>
+  html,body{margin:0;height:100%;background:#0D3B2E;color:#fff;font-family:system-ui,-apple-system,Roboto,sans-serif}
+  .wrap{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center}
+  .icon{font-size:56px}
+  h1{font-size:20px;margin:14px 0 6px}
+  p{margin:0 0 22px;opacity:.85;font-size:14px;line-height:1.5;max-width:300px}
+  button{background:#4CAF50;color:#fff;border:0;border-radius:12px;padding:14px 28px;font-size:16px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="icon">📶</div>
+  <h1>No internet</h1>
+  <p>Turn on mobile data or Wi-Fi, then tap Try again. Your active orders are safe.</p>
+  <button onclick="location.replace('https://www.bitestheory.com/rider')">Try again</button>
+</div>
+<script>
+  window.addEventListener('online', function () { location.replace('https://www.bitestheory.com/rider'); });
+</script>
+</body>
+</html>

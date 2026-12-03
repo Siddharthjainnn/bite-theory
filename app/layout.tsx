@@ -90,6 +90,13 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <head>
+        {/* Bites Theory Rider app (rider-app/) is for delivery partners only:
+            any page other than /rider bounces back to /rider inside it. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: "if(/BitesTheoryRider/.test(navigator.userAgent)&&location.pathname.indexOf('/rider')!==0)location.replace('/rider')",
+          }}
+        />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}

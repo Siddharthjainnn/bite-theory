@@ -1,0 +1,26 @@
+{
+  "appId": "com.bitestheory.rider",
+  "appName": "Bites Theory Rider",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.bitestheory.com/rider",
+    "errorPath": "offline.html",
+    "cleartext": false
+  },
+  "android": {
+    "appendUserAgent": "BitesTheoryRider/1.0",
+    "backgroundColor": "#0D3B2E",
+    "useLegacyBridge": true,
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#4CAF50"
+    },
+    "SystemBars": {
+      "insetsHandling": "css",
+      "style": "DARK"
+    }
+  }
+}
