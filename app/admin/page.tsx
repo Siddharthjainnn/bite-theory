@@ -16,6 +16,8 @@ import { useEffect, useState, useCallback, useRef, useMemo} from 'react';
 import StoreSettingsPanel from '../components/StoreSettingsPanel';
 import StorefrontPanel, { type StorefrontApi } from '../components/StorefrontPanel';
 import TiffinLeadsPanel from '../components/TiffinLeadsPanel';
+import RiderPayPanel from '../components/RiderPayPanel';
+import RainSwitch from '../components/RainSwitch';
 import CouponBlastPanel from '../components/CouponBlastPanel';
 import LiveOrderBoard from '../components/LiveOrderBoard';
 import InvoiceLayoutPanel from '../components/InvoiceLayoutPanel';
@@ -1057,7 +1059,10 @@ const NAV: NavGroup[] = [
     { key: 'wallet_transactions', label: 'Wallet Transactions', icon: '👛' },
   ]},
   { title: 'Tiffin', items: [{ key: 'tiffin_leads', label: 'Tiffin Leads', icon: '🍱' }] },
-  { title: 'Delivery', items: [{ key: 'delivery_partners', label: 'Delivery Partners', icon: '🛵' }] },
+  { title: 'Delivery', items: [
+    { key: 'delivery_partners', label: 'Delivery Partners', icon: '🛵' },
+    { key: 'rider_pay', label: 'Rider Incentives & Pay', icon: '🎁' },
+  ]},
   { title: 'Support', items: [
     { key: 'support_tickets', label: 'Support Tickets', icon: '🎧' },
     { key: 'help_centre', label: 'Help Centre', icon: '❓' },
@@ -1092,7 +1097,7 @@ const ROLE_SECTIONS: Record<string, PageKey[]> = {
     'products', 'todays_special', 'categories', 'inventory', 'thali',
   ],
   delivery_manager: [
-    'dashboard', 'live_orders', 'delivery', 'orders', 'delivery_partners',
+    'dashboard', 'live_orders', 'delivery', 'orders', 'delivery_partners', 'rider_pay',
   ],
   customer_support: [
     'dashboard', 'live_orders', 'orders', 'users', 'reviews', 'addresses',
@@ -1104,6 +1109,7 @@ const ROLE_SECTIONS: Record<string, PageKey[]> = {
   ],
   finance_manager: [
     'dashboard', 'reports', 'payments', 'refunds', 'wallet_transactions', 'orders', 'outlets', 'pos_reports',
+    'rider_pay',
   ],
 };
 
@@ -1729,7 +1735,7 @@ function AdminDashboard({ onLogout, role }: { onLogout: () => void; role?: strin
   const effectivePage: PageKey = allowed.has(page) ? page : 'dashboard';
   const currentItem = NAV.flatMap(g => g.items).find(i => i.key === effectivePage);
 
-  const DEDICATED = ['home_page', 'dashboard', 'reports', 'products', 'todays_special', 'roles_access', 'refunds', 'help_centre', 'campaigns_new', 'categories', 'orders', 'pos', 'outlets', 'pos_reports', 'order_items', 'settings', 'coupon_assign', 'coupon_blast', 'tiffin_leads', 'live_orders', 'invoice_layout', 'thali', 'delivery'];
+  const DEDICATED = ['home_page', 'dashboard', 'reports', 'products', 'todays_special', 'roles_access', 'refunds', 'help_centre', 'campaigns_new', 'categories', 'orders', 'pos', 'outlets', 'pos_reports', 'order_items', 'settings', 'coupon_assign', 'coupon_blast', 'tiffin_leads', 'live_orders', 'invoice_layout', 'thali', 'delivery', 'rider_pay'];
 
   return (
     <div style={{ minHeight: '100vh', background: C.bg, color: C.ink, fontFamily: '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif', fontSize: 14 }}>
@@ -1810,7 +1816,9 @@ function AdminDashboard({ onLogout, role }: { onLogout: () => void; role?: strin
             {effectivePage === 'home_page' && <StorefrontPanel api={api} showToast={showToast} />}
             {effectivePage === 'tiffin_leads' && <TiffinLeadsPanel adminHeaders={ADMIN_KEY_HEADER} showToast={showToast} />}
             {effectivePage === 'coupon_blast' && <CouponBlastPanel adminHeaders={ADMIN_KEY_HEADER} showToast={showToast} />}
+            {effectivePage === 'live_orders' && <RainSwitch adminHeaders={ADMIN_KEY_HEADER} showToast={showToast} />}
             {effectivePage === 'live_orders' && <LiveOrderBoard api={api} showToast={showToast} />}
+            {effectivePage === 'rider_pay' && <RiderPayPanel adminHeaders={ADMIN_KEY_HEADER} showToast={showToast} />}
             {effectivePage === 'delivery' && <DeliveryPanel api={api} showToast={showToast} />}
             {effectivePage === 'coupon_assign' && <CouponAssignments showToast={showToast} />}
             {effectivePage === 'invoice_layout' && <InvoiceLayoutPanel adminHeaders={ADMIN_KEY_HEADER} />}

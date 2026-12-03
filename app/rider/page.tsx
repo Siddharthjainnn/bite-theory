@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { C, money, API_BASE, ApiOrder } from '../lib/bite';
 import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
+import RiderIncentives from '../components/RiderIncentives';
 import {
   askNotificationPermission, hasTracker, inRiderApp, nativeSend, openAppSettings,
   startNativeGps, startTracker, stopTracker, trackerStatus,
@@ -45,12 +46,14 @@ interface Rider {
 }
 
 interface RiderEarnings {
-  today: { amount: number; deliveries: number };
-  week: { amount: number; deliveries: number };
+  /* amount includes incentive bonuses (Phase 2); bonus = that part */
+  today: { amount: number; deliveries: number; bonus?: number };
+  week: { amount: number; deliveries: number; bonus?: number };
   cashInHand: number; codCollected: number; codDeposited: number;
   cashCap?: number; cashCapReached?: boolean; cashHeadroom?: number;
   history: { orderId: number; orderNumber?: string; baseFare: number;
     distancePay: number; tip: number; total: number; createdAt: string;
+    batchBonus?: number; bonus?: number;
     orderValue?: number; walletUsed?: number; paymentMethod?: string; cashToCollect?: number }[];
 }
 
@@ -432,6 +435,7 @@ export default function RiderPage() {
     orderId: number; orderNumber: string; wave: number; address: string | null;
     distanceKm: number | null; cashToCollect: number; pay: number; items: number; readyInMin: number;
     addon?: boolean; extraKm?: number | null;
+    bonuses?: { label: string; amount: number }[];
     pickup?: { name: string; address: string | null; lat: number | null; lng: number | null } | null;
   };
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -618,10 +622,16 @@ export default function RiderPage() {
             <div style={{ background: '#e8f5e9', borderRadius: 12, padding: 10 }}>
               <div style={{ fontSize: 11, color: C.muted }}>Today · {earnings.today.deliveries} deliveries</div>
               <div style={{ fontWeight: 800, fontSize: 18, color: C.greenDeep }}>{money(earnings.today.amount)}</div>
+              {Number(earnings.today.bonus) > 0 && (
+                <div style={{ fontSize: 11, color: C.greenDeep, fontWeight: 700 }}>incl. {money(Number(earnings.today.bonus))} bonus</div>
+              )}
             </div>
             <div style={{ background: '#f2f6f3', borderRadius: 12, padding: 10 }}>
               <div style={{ fontSize: 11, color: C.muted }}>This week · {earnings.week.deliveries} deliveries</div>
               <div style={{ fontWeight: 800, fontSize: 18 }}>{money(earnings.week.amount)}</div>
+              {Number(earnings.week.bonus) > 0 && (
+                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }}>incl. {money(Number(earnings.week.bonus))} bonus</div>
+              )}
             </div>
           </div>
           {(() => {
@@ -690,10 +700,12 @@ export default function RiderPage() {
                     <div style={{ color: C.muted, fontSize: 11 }}>
                       Your payout: fare {money(Number(h.baseFare))}
                       {Number(h.distancePay) > 0 && ` + dist ${money(Number(h.distancePay))}`}
+                      {Number(h.batchBonus) > 0 && ` + batch ${money(Number(h.batchBonus))}`}
                       {Number(h.tip) > 0 && ` + tip ${money(Number(h.tip))} 💚`}
+                      {Number(h.bonus) > 0 && ` + bonus ${money(Number(h.bonus))} 🎁`}
                     </div>
                   </div>
-                  <b style={{ color: C.greenDeep }}>{money(Number(h.total))}</b>
+                  <b style={{ color: C.greenDeep }}>{money(Number(h.total) + Number(h.bonus || 0))}</b>
                 </div>
               ))}
             </div>
@@ -707,6 +719,9 @@ export default function RiderPage() {
         pos={myPos}
         onDeliver={(id) => { void setStatus(id, 'delivered'); }}
       />
+
+      {/* Phase 2: rain banner, target progress, peak bonuses, weekly payout */}
+      <RiderIncentives api={api} refreshKey={tripKey} />
 
       {/* my active deliveries */}
       <div style={{ margin: '0 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>
@@ -981,6 +996,16 @@ export default function RiderPage() {
             <div style={{ textAlign: 'center', color: C.muted, fontSize: 12.5, marginBottom: 12 }}>
               you earn · first rider to accept gets it{offers.length > 1 ? ` · ${offers.length - 1} more waiting` : ''}
             </div>
+            {!!offer.bonuses?.length && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6, margin: '-4px 0 12px' }}>
+                {offer.bonuses.map((b) => (
+                  <span key={b.label} style={{
+                    background: C.orangeSoft, color: C.orangeDeep, fontWeight: 800, fontSize: 11.5,
+                    padding: '3px 9px', borderRadius: 99,
+                  }}>incl. +₹{b.amount} {b.label}</span>
+                ))}
+              </div>
+            )}
             <div style={{ background: '#f4f8f5', borderRadius: 14, padding: 12, marginBottom: 14 }}>
               {offer.pickup && (
                 <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: `1px dashed ${C.line}` }}>
