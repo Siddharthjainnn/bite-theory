@@ -86,6 +86,9 @@ type Order = {
   pickupOutletId?: number | null;
   pickupOutletName?: string | null;
   deliveryOtp?: string | null;
+  /* rider Accept / Reject: null = the rider has not answered yet */
+  riderAcceptedAt?: string | null;
+  riderRejectedNote?: string | null;
 };
 type Rider = { id: number; name: string; isAvailable?: boolean };
 
@@ -631,7 +634,20 @@ export default function LiveOrderBoard({
                   }}>
                     🛵 {['preparing_food', 'order_confirmed', 'food_ready'].includes(o.status) ? 'Reserved for' : 'With'} {reserved}
                     {onTrip && (stateOf(reservedId)?.plannedOrders ?? 0) > 1 ? ' · shared trip' : ''}
+                    {'riderAcceptedAt' in o && !['out_for_delivery', 'arriving_soon'].includes(o.status) && (
+                      o.riderAcceptedAt
+                        ? <span style={{ color: C.greenDeep }}> · ✓ accepted</span>
+                        : <span style={{ color: C.orangeDeep }}> · ⏳ waiting to accept</span>
+                    )}
                   </div>
+                )}
+
+                {!reserved && !porter && !pickup && o.riderRejectedNote && (
+                  <div style={{
+                    marginTop: 8, display: 'inline-flex', gap: 6, alignItems: 'center',
+                    background: '#fdecea', color: '#a32d2d', borderRadius: 10, padding: '6px 10px',
+                    fontSize: 12, fontWeight: 800,
+                  }}>✋ {o.riderRejectedNote} · assign another rider</div>
                 )}
 
                 {porter && (

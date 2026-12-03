@@ -44,12 +44,14 @@ export default function RiderPrivacyPage() {
       <h2 style={h2}>What we collect</h2>
       <ul style={ul}>
         <li>
-          <b>Precise location (GPS), only while you have an active delivery.</b>{' '}From the
-          moment an order is assigned to you until it is delivered, the app sends your
-          location to our server about every 15 seconds. This keeps running when the app
-          is in the background or the screen is locked, and Android shows a
-          &quot;sharing location&quot; notification the whole time. It stops automatically when
-          you have no active delivery. We do not collect location when you are not on a delivery.
+          <b>Precise location (GPS), while you are on duty.</b>{' '}From the moment you go
+          online, and always while you have an order to deliver, the app sends your location to
+          our server about every 15 seconds. This keeps running when the app is in the
+          background, swiped away or the screen is locked, and Android shows an &quot;on
+          duty&quot; notification the whole time. It stops when you go offline with no deliveries
+          left, or log out. We store your position only while you have an order to deliver;
+          while you are online without an order, it is used only to check for new orders and
+          is not saved. We do not collect location while you are offline.
         </li>
         <li>
           <b>Your rider account details:</b> name, mobile number, vehicle number and,
@@ -67,6 +69,7 @@ export default function RiderPrivacyPage() {
         <li>To show the customer where their order is on the live tracking map.</li>
         <li>To tell the customer when you are about to arrive (within about 1 km).</li>
         <li>To confirm the order was delivered at the right address.</li>
+        <li>To alert you when a new order is assigned to you, even when the app is closed.</li>
         <li>To calculate your payouts and track cash on delivery.</li>
       </ul>
       <p>We do not use your location for advertising, and we never sell your data.</p>

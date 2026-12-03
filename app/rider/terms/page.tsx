@@ -61,9 +61,10 @@ export default function RiderTermsPage() {
 
         <h2 style={h2}>4. Location sharing</h2>
         <p>
-          While you have an active delivery, the app shares your live location with us and with
-          that order&apos;s customer, including when the app is in the background. Keep location
-          turned on during deliveries. Details are in the <a href="/rider/privacy">Rider Privacy Policy</a>.
+          While you are online, the app shares your location with us so it can alert you about
+          new orders, and during a delivery your live location is also shown to that order&apos;s
+          customer. This continues when the app is in the background or closed. Keep location
+          turned on while you are online, and go offline when your shift ends. Details are in the <a href="/rider/privacy">Rider Privacy Policy</a>.
         </p>
 
         <h2 style={h2}>5. Cash on delivery</h2>

@@ -15,9 +15,6 @@
     "webContentsDebuggingEnabled": false
   },
   "plugins": {
-    "LocalNotifications": {
-      "iconColor": "#4CAF50"
-    },
     "SystemBars": {
       "insetsHandling": "css",
       "style": "DARK"

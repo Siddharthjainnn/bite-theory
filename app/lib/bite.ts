@@ -259,6 +259,10 @@ export interface ApiOrder {
   /** takeaway: the customer collects from pickupOutlet (no rider) */
   fulfillment?: 'delivery' | 'pickup';
   pickupOutletId?: number | null;
+  /** rider Accept / Reject: null = the assigned rider has not answered yet */
+  riderAcceptedAt?: string | null;
+  /** "Ramesh rejected: bike puncture", until another rider is assigned */
+  riderRejectedNote?: string | null;
   pickupOutlet?: {
     id: number; name: string; address: string | null; phone: string | null;
     mapsUrl: string | null; note: string | null; lat: number | null; lng: number | null;

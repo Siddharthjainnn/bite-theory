@@ -36,9 +36,41 @@ function plugin(name: string): Plugin | null {
   return cap()?.Plugins?.[name] ?? null;
 }
 
-/** True only inside the Bites Theory Rider Android app. */
+/** True only inside the Bites Theory Rider Android app (any version). */
 export function inRiderApp(): boolean {
-  return !!plugin('BackgroundGeolocation');
+  return !!plugin('RiderTracker') || !!plugin('BackgroundGeolocation');
+}
+
+/* ── App v1.0.3+: on-duty tracking (RiderTrackingService) ─────────────────
+   The phone itself shares location from "Go online" until "Go offline" with
+   nothing left to deliver, even with the app swiped away, and rings when a
+   new order is assigned. The page only starts and stops it. */
+
+/** True when the installed app has the on-duty tracker. */
+export function hasTracker(): boolean {
+  return !!plugin('RiderTracker');
+}
+
+export type TrackerStatus = {
+  running: boolean; lastFixAt: number; lastPingOkAt: number;
+  lastError: string | null; lat?: number; lng?: number;
+};
+
+/** Start (or refresh) on-duty tracking. Rejects with .code NOT_AUTHORIZED / LOCATION_OFF. */
+export async function startTracker(url: string, token: string, intervalSec = 15): Promise<TrackerStatus> {
+  const t = plugin('RiderTracker');
+  if (!t) throw Object.assign(new Error('Tracker not available'), { code: 'UNAVAILABLE' });
+  return t.start({ url, token, intervalSec });
+}
+
+export async function stopTracker(): Promise<void> {
+  await plugin('RiderTracker')?.stop().catch(() => { /* not running */ });
+}
+
+export async function trackerStatus(): Promise<TrackerStatus | null> {
+  const t = plugin('RiderTracker');
+  if (!t) return null;
+  try { return await t.status(); } catch { return null; }
 }
 
 /** Android 13+: without this the "sharing location" notification is hidden. */
@@ -52,13 +84,14 @@ export async function askNotificationPermission(): Promise<void> {
 }
 
 export function openAppSettings(): void {
-  plugin('BackgroundGeolocation')?.openSettings().catch(() => { /* ignore */ });
+  (plugin('RiderTracker') || plugin('BackgroundGeolocation'))?.openSettings().catch(() => { /* ignore */ });
 }
 
 export type NativeFix = { lat: number; lng: number; accuracy?: number };
 
 /**
- * Start background GPS. Returns a stop function. onDenied fires when the
+ * App v1.0.1/1.0.2 only (BackgroundGeolocation plugin, stops if the app is
+ * swiped away). Start background GPS. Returns a stop function. onDenied fires when the
  * rider has refused location (show an "Open settings" button).
  */
 export async function startNativeGps(

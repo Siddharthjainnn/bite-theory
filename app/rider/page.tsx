@@ -11,7 +11,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { C, money, API_BASE, ApiOrder } from '../lib/bite';
 import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
 import {
-  askNotificationPermission, inRiderApp, nativeSend, openAppSettings, startNativeGps,
+  askNotificationPermission, hasTracker, inRiderApp, nativeSend, openAppSettings,
+  startNativeGps, startTracker, stopTracker, trackerStatus,
 } from '../lib/riderNative';
 
 /* Owner decision (cost control): 15s pings — the original cadence, reverted
@@ -23,8 +24,12 @@ const LS_RIDER = 'bt_rider_v1';
 /* Google Play: riders must see and accept the location disclosure once,
    before the app asks Android for location. */
 const LS_LOC_OK = 'bt_rider_loc_disclosure_v1';
+/* App v1.0.3+ tracks for the whole shift, a wider use than v1's "during
+   deliveries", so riders see (and accept) the new wording once. */
+const LS_LOC_OK_DUTY = 'bt_rider_loc_disclosure_duty_v1';
+const locKey = () => (hasTracker() ? LS_LOC_OK_DUTY : LS_LOC_OK);
 function locDisclosureAccepted(): boolean {
-  try { return localStorage.getItem(LS_LOC_OK) === '1'; } catch { return false; }
+  try { return localStorage.getItem(locKey()) === '1'; } catch { return false; }
 }
 
 interface Rider {
@@ -138,10 +143,13 @@ export default function RiderPage() {
   /* Trips: the panel reloads with every poll; the order cards follow its drop order. */
   const [tripKey, setTripKey] = useState(0);
   const [stopSeq, setStopSeq] = useState<Record<number, number>>({});
+  /* null until the trip panel has loaded (or on a backend without shifts) */
+  const [shiftOnline, setShiftOnline] = useState<boolean | null>(null);
   const onTrip = useCallback((t: RiderTrip | null) => {
     const m: Record<number, number> = {};
     t?.trip?.stops.forEach((st) => { m[st.orderId] = st.seq; });
     setStopSeq(m);
+    if (t) setShiftOnline(t.shiftStatus !== 'offline');
   }, []);
   const sortedMine = useMemo(
     () => [...mine].sort((a, b) => (stopSeq[a.id] ?? 99) - (stopSeq[b.id] ?? 99)),
@@ -200,6 +208,7 @@ export default function RiderPage() {
   const deliveryActive = useMemo(() => mine.some((o) =>
     ['assigned_to_delivery', 'out_for_delivery', 'arriving_soon'].includes(o.status)), [mine]);
   useEffect(() => {
+    if (hasTracker()) return; // app v1.0.3+: the on-duty tracker below does this
     if (!rider || !deliveryActive) {
       if (watchId.current != null) {
         navigator.geolocation.clearWatch(watchId.current);
@@ -265,6 +274,49 @@ export default function RiderPage() {
     };
   }, [rider, deliveryActive, gpsRetry]);
 
+  /* App v1.0.3+: on-duty tracking. Runs while the rider is online or still has
+     a delivery, and keeps running after the app is swiped away (the phone's
+     own service sends location and rings for new orders). It is stopped only
+     by going offline with nothing to deliver, or logging out; leaving this
+     screen never stops it. */
+  const wantTracking = deliveryActive || shiftOnline === true;
+  const shiftOver = !deliveryActive && shiftOnline === false;
+  useEffect(() => {
+    if (!rider || !hasTracker()) return;
+    let cancelled = false;
+    if (shiftOver) {
+      void stopTracker().then(() => { if (!cancelled) setGpsOn(false); });
+      return () => { cancelled = true; };
+    }
+    if (!wantTracking) return; // shift not known yet: leave a running tracker alone
+    if (!locDisclosureAccepted()) {
+      void Promise.resolve().then(() => { if (!cancelled) setNeedDisclosure(true); });
+      return () => { cancelled = true; };
+    }
+    startTracker(`${API_BASE}/delivery-partners/${rider.id}/location`, riderToken(), PING_MS / 1000)
+      .then(() => { if (!cancelled) setGpsDenied(false); })
+      .catch(() => { if (!cancelled) { setGpsOn(false); setGpsDenied(true); } });
+    return () => { cancelled = true; };
+  }, [rider, wantTracking, shiftOver, gpsRetry]);
+
+  /* App v1.0.3+: show the tracker's real state (GPS live / last position). */
+  useEffect(() => {
+    if (!rider || !hasTracker()) return;
+    const read = () => {
+      void trackerStatus().then((st) => {
+        if (!st) return;
+        setGpsOn(st.running && Date.now() - st.lastFixAt < 90_000);
+        if (st.lat != null && st.lng != null) lastPos.current = { lat: st.lat, lng: st.lng };
+        if (!st.running && (st.lastError === 'START_REFUSED' || st.lastError === 'SESSION_EXPIRED')) {
+          setGpsRetry((n) => n + 1); // the app is open now, so starting again is allowed
+        }
+      });
+    };
+    read();
+    const t = setInterval(read, 10_000);
+    return () => clearInterval(t);
+  }, [rider]);
+
   /* App: back from Settings after allowing location → start GPS again. */
   useEffect(() => {
     if (!gpsDenied) return;
@@ -286,6 +338,7 @@ export default function RiderPage() {
     } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
   }
   function logout() {
+    void stopTracker();
     localStorage.removeItem(LS_RIDER);
     setRider(null); setMine([]);
   }
@@ -348,6 +401,53 @@ export default function RiderPage() {
 
   /* #54/#63: deliver with a properly-entered OTP (4 digits, validated,
      with inline errors instead of a native prompt). */
+  /* ── New order: Accept / Reject ─────────────────────────────────────────
+     Every order the kitchen assigns waits for the rider's answer. App v1.0.3+
+     rings a native alarm even when closed; here, with the app open, a popup
+     that can't be dismissed asks for the answer (with a ring on older apps). */
+  const [answerBusy, setAnswerBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const awaiting = useMemo(() => mine.find((o) =>
+    'riderAcceptedAt' in o && o.riderAcceptedAt == null
+    && !['out_for_delivery', 'arriving_soon', 'delivered', 'cancelled'].includes(o.status)), [mine]);
+
+  useEffect(() => {
+    if (!awaiting || hasTracker()) return; // v1.0.3+ rings natively
+    let ctx: AudioContext | null = null;
+    const beep = () => {
+      try {
+        ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+        void ctx.resume();
+        [0, 0.35].forEach((at) => {
+          const o = ctx!.createOscillator(); const g = ctx!.createGain();
+          o.type = 'square'; o.frequency.value = 880;
+          g.gain.setValueAtTime(0.25, ctx!.currentTime + at);
+          g.gain.exponentialRampToValueAtTime(0.001, ctx!.currentTime + at + 0.3);
+          o.connect(g); g.connect(ctx!.destination);
+          o.start(ctx!.currentTime + at); o.stop(ctx!.currentTime + at + 0.3);
+        });
+        navigator.vibrate?.([400, 200, 400]);
+      } catch { /* audio blocked until the rider taps once */ }
+    };
+    beep();
+    const t = setInterval(beep, 1500);
+    return () => { clearInterval(t); void (ctx as AudioContext | null)?.close().catch(() => {}); };
+  }, [awaiting]);
+
+  async function answer(orderId: number, accept: boolean, reason?: string) {
+    if (!rider) return;
+    setAnswerBusy(true); setErr('');
+    try {
+      await api(`/orders/${orderId}/rider/${accept ? 'accept' : 'reject'}`, {
+        method: 'POST', body: JSON.stringify(accept ? {} : { reason: reason || '' }),
+      });
+      setRejecting(false);
+      await refresh(rider);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Could not send your answer');
+    } finally { setAnswerBusy(false); }
+  }
+
   async function submitOtp() {
     if (!rider || otpFor == null) return;
     const otp = otpVal.trim();
@@ -438,7 +538,7 @@ export default function RiderPage() {
 
       {err && <div style={{ ...card, color: '#c0392b', fontWeight: 600, fontSize: 13 }}>{err}</div>}
 
-      {gpsDenied && deliveryActive && (
+      {gpsDenied && (deliveryActive || (hasTracker() && shiftOnline === true)) && (
         <div style={{ ...card, background: '#fff8e6', border: '1px solid #f3e3b3', fontSize: 13 }}>
           <b>📍 Location is off</b>
           <div style={{ color: C.muted, margin: '4px 0 10px' }}>
@@ -796,6 +896,62 @@ export default function RiderPage() {
         </div>
       )}
 
+      {/* New order: must be accepted or rejected (can't be dismissed) */}
+      {awaiting && !needDisclosure && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 75, background: 'rgba(4,22,15,.7)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
+        }}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="new-order-title" style={{
+            background: '#fff', borderRadius: 22, padding: 22, width: '100%', maxWidth: 380,
+            boxShadow: '0 24px 60px rgba(0,0,0,.4)', fontSize: 14, lineHeight: 1.5,
+          }}>
+            <div style={{ fontSize: 40, textAlign: 'center' }}>🔔</div>
+            <div id="new-order-title" style={{ fontWeight: 800, fontSize: 20, textAlign: 'center', margin: '4px 0 2px' }}>
+              New order {awaiting.orderNumber || `#${awaiting.id}`}
+            </div>
+            <div style={{ textAlign: 'center', color: C.muted, fontSize: 13, marginBottom: 14 }}>
+              The kitchen assigned this order to you
+            </div>
+            <div style={{ background: '#f4f8f5', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+              <div>📍 {awaiting.deliveryAddress || 'Address on order'}</div>
+              <div style={{ marginTop: 6, fontWeight: 700 }}>
+                {Number((awaiting as { cashToCollect?: number }).cashToCollect ?? 0) > 0
+                  ? `💵 Collect ${money(Number((awaiting as { cashToCollect?: number }).cashToCollect))} cash`
+                  : '✅ Paid online, nothing to collect'}
+              </div>
+            </div>
+            {err && <div style={{ color: '#c0392b', fontWeight: 600, fontSize: 13, marginBottom: 10 }}>{err}</div>}
+            {!rejecting ? (
+              <>
+                <button disabled={answerBusy} onClick={() => answer(awaiting.id, true)}
+                  style={{ ...btn(C.green), width: '100%', fontSize: 17, padding: '15px 0' }}>
+                  {answerBusy ? 'Sending…' : 'Accept order'}
+                </button>
+                <button disabled={answerBusy} onClick={() => { setErr(''); setRejecting(true); }}
+                  style={{ ...btn('#fff', '#c0392b'), width: '100%', marginTop: 10, border: '1.5px solid #e6b3ad' }}>
+                  Reject
+                </button>
+              </>
+            ) : (
+              <>
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>Why are you rejecting it?</div>
+                {['Vehicle problem', 'Too far from me', 'Already on another delivery', 'Personal emergency', 'Other reason'].map((r) => (
+                  <button key={r} disabled={answerBusy} onClick={() => answer(awaiting.id, false, r)}
+                    style={{ ...btn('#fff', C.ink), width: '100%', marginBottom: 8, border: `1px solid ${C.line}`, textAlign: 'left', paddingLeft: 14 }}>
+                    {r}
+                  </button>
+                ))}
+                <button disabled={answerBusy} onClick={() => setRejecting(false)}
+                  style={{ width: '100%', background: 'none', border: 'none', color: C.muted, fontWeight: 700, padding: 8, cursor: 'pointer' }}>
+                  Back
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* App only: location disclosure, shown once before Android's permission prompt */}
       {needDisclosure && (
         <div style={{
@@ -808,21 +964,37 @@ export default function RiderPage() {
           }}>
             <div style={{ fontSize: 34 }}>📍</div>
             <div id="loc-title" style={{ fontWeight: 800, fontSize: 17, margin: '6px 0 8px' }}>
-              Share your location during deliveries
+              {hasTracker() ? 'Share your location while on duty' : 'Share your location during deliveries'}
             </div>
-            <p style={{ margin: '0 0 10px' }}>
-              Bites Theory Rider collects your location to show customers where their order is
-              and to confirm delivery, <b>even when the app is closed or not in use</b>, while
-              you have an active delivery.
-            </p>
-            <p style={{ margin: '0 0 14px', color: C.muted, fontSize: 13 }}>
-              It stops automatically when the delivery is done. A &quot;sharing location&quot;
-              notification is shown the whole time. <a href="/rider/privacy" style={{ color: C.greenDeep }}>Privacy policy</a>
-            </p>
+            {hasTracker() ? (
+              <>
+                <p style={{ margin: '0 0 10px' }}>
+                  Bites Theory Rider collects your location <b>while you are online and during
+                  deliveries, even when the app is closed or not in use</b>, to show customers where
+                  their order is, confirm delivery and alert you about new orders.
+                </p>
+                <p style={{ margin: '0 0 14px', color: C.muted, fontSize: 13 }}>
+                  It stops when you go offline with no deliveries left, or log out. An &quot;on
+                  duty&quot; notification is shown the whole time. <a href="/rider/privacy" style={{ color: C.greenDeep }}>Privacy policy</a>
+                </p>
+              </>
+            ) : (
+              <>
+                <p style={{ margin: '0 0 10px' }}>
+                  Bites Theory Rider collects your location to show customers where their order is
+                  and to confirm delivery, <b>even when the app is closed or not in use</b>, while
+                  you have an active delivery.
+                </p>
+                <p style={{ margin: '0 0 14px', color: C.muted, fontSize: 13 }}>
+                  It stops automatically when the delivery is done. A &quot;sharing location&quot;
+                  notification is shown the whole time. <a href="/rider/privacy" style={{ color: C.greenDeep }}>Privacy policy</a>
+                </p>
+              </>
+            )}
             <button
               style={{ ...btn(C.green), width: '100%', fontSize: 15 }}
               onClick={() => {
-                try { localStorage.setItem(LS_LOC_OK, '1'); } catch { /* private mode */ }
+                try { localStorage.setItem(locKey(), '1'); } catch { /* private mode */ }
                 setNeedDisclosure(false);
                 setGpsRetry((n) => n + 1);
               }}
