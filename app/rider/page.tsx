@@ -414,6 +414,8 @@ export default function RiderPage() {
         </div>
         <div style={{ textAlign: 'center', fontSize: 12, marginTop: 4 }}>
           <a href="/rider/privacy" style={{ color: C.muted }}>Privacy policy</a>
+          <span style={{ color: C.muted }}> · </span>
+          <a href="/rider/terms" style={{ color: C.muted }}>Terms of use</a>
         </div>
       </div>
     );

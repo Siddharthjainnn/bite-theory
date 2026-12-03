@@ -100,6 +100,7 @@ export default function RiderPrivacyPage() {
 
       <h2 style={h2}>Changes and contact</h2>
       <p>
+        Using the app is also covered by our <a href="/rider/terms">Rider Terms of Use</a>.
         If we change this policy we will update the date above. Questions:{' '}
         <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
       </p>
