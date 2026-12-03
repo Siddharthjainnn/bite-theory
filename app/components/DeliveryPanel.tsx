@@ -61,6 +61,9 @@ const RULES: { key: string; label: string; help: string; unit?: string; kind: 'n
   { key: 'offerWaveSize', label: 'Riders who ring first', help: 'the best riders for the order (on time, fewest trips today, cash room)', kind: 'num', min: 1, max: 10 },
   { key: 'offerWaveSec', label: 'Then ring everyone after', help: 'if none of them accepts', unit: 'sec', kind: 'num', min: 5, max: 300 },
   { key: 'offerAlertSec', label: 'Alert the kitchen after', help: 'no rider accepted yet (WhatsApp + Live Orders); phones keep ringing', unit: 'sec', kind: 'num', min: 30, max: 900 },
+  { key: 'addonMaxKm', label: 'Add-on order: max extra distance', help: 'a new order is offered first to a rider at the store if it adds at most this much to their trip', unit: 'km', kind: 'num', min: 0, max: 10 },
+  { key: 'addonSec', label: 'Add-on rings that rider alone for', help: 'before the normal waves start', unit: 'sec', kind: 'num', min: 5, max: 120 },
+  { key: 'customerWaitMin', label: 'Wait for an unanswered customer', help: 'then the rider can report it and the kitchen is alerted', unit: 'min', kind: 'num', min: 1, max: 30 },
   { key: 'autoDispatch', label: 'Auto-dispatch', help: 'only when ringing riders is off: assign riders and trips without a tap', kind: 'bool' },
 ];
 

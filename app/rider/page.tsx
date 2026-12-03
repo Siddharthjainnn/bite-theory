@@ -21,6 +21,14 @@ import {
 const PING_MS = 15000;
 const REFRESH_MS = 12000;
 const LS_RIDER = 'bt_rider_v1';
+
+/** straight-line km between two points, one decimal */
+function kmFrom(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371, rad = (d: number) => (d * Math.PI) / 180;
+  const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2
+    + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10;
+}
 /* Google Play: riders must see and accept the location disclosure once,
    before the app asks Android for location. */
 const LS_LOC_OK = 'bt_rider_loc_disclosure_v1';
@@ -167,6 +175,8 @@ export default function RiderPage() {
   const [needDisclosure, setNeedDisclosure] = useState(false);
   const lastPing = useRef(0);
   const lastPos = useRef<{ lat: number; lng: number } | null>(null);
+  /* same position as state, for what the screen shows (distances) */
+  const [myPos, setMyPos] = useState<{ lat: number; lng: number } | null>(null);
 
   /* restore session */
   useEffect(() => {
@@ -255,6 +265,7 @@ export default function RiderPage() {
       (pos) => {
         setGpsOn(true);
         lastPos.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setMyPos(lastPos.current);
         const now = Date.now();
         if (now - lastPing.current < PING_MS) return; // throttle
         lastPing.current = now;
@@ -306,7 +317,10 @@ export default function RiderPage() {
       void trackerStatus().then((st) => {
         if (!st) return;
         setGpsOn(st.running && Date.now() - st.lastFixAt < 90_000);
-        if (st.lat != null && st.lng != null) lastPos.current = { lat: st.lat, lng: st.lng };
+        if (st.lat != null && st.lng != null) {
+          lastPos.current = { lat: st.lat, lng: st.lng };
+          setMyPos(lastPos.current);
+        }
         if (!st.running && (st.lastError === 'START_REFUSED' || st.lastError === 'SESSION_EXPIRED')) {
           setGpsRetry((n) => n + 1); // the app is open now, so starting again is allowed
         }
@@ -417,6 +431,8 @@ export default function RiderPage() {
   type Offer = {
     orderId: number; orderNumber: string; wave: number; address: string | null;
     distanceKm: number | null; cashToCollect: number; pay: number; items: number; readyInMin: number;
+    addon?: boolean; extraKm?: number | null;
+    pickup?: { name: string; address: string | null; lat: number | null; lng: number | null } | null;
   };
   const [offers, setOffers] = useState<Offer[]>([]);
   const [offerMsg, setOfferMsg] = useState('');
@@ -686,7 +702,11 @@ export default function RiderPage() {
       )}
 
       {/* shift + the current trip in drop order */}
-      <RiderTripPanel api={api} onChanged={onTrip} refreshKey={tripKey} />
+      <RiderTripPanel
+        api={api} onChanged={onTrip} refreshKey={tripKey}
+        pos={myPos}
+        onDeliver={(id) => { void setStatus(id, 'delivered'); }}
+      />
 
       {/* my active deliveries */}
       <div style={{ margin: '0 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>
@@ -945,9 +965,15 @@ export default function RiderPage() {
             background: '#fff', borderRadius: 22, padding: 22, width: '100%', maxWidth: 380,
             boxShadow: '0 24px 60px rgba(0,0,0,.4)', fontSize: 14, lineHeight: 1.5,
           }}>
-            <div style={{ fontSize: 40, textAlign: 'center' }}>🔔</div>
+            <div style={{ fontSize: 40, textAlign: 'center' }}>{offer.addon ? '🛣️' : '🔔'}</div>
+            {offer.addon && (
+              <div style={{
+                textAlign: 'center', margin: '2px auto 4px', width: 'fit-content', background: C.orangeSoft,
+                color: C.orangeDeep, fontWeight: 900, fontSize: 12.5, padding: '4px 10px', borderRadius: 99,
+              }}>On your route · {offer.extraKm ? `+${offer.extraKm} km` : 'no extra km'} · same pickup</div>
+            )}
             <div id="offer-title" style={{ fontWeight: 800, fontSize: 20, textAlign: 'center', margin: '4px 0 0' }}>
-              New order {offer.orderNumber}
+              {offer.addon ? 'Add-on order' : 'New order'} {offer.orderNumber}
             </div>
             <div style={{ textAlign: 'center', fontSize: 30, fontWeight: 900, color: C.greenDeep, margin: '2px 0' }}>
               ₹{offer.pay}
@@ -956,8 +982,16 @@ export default function RiderPage() {
               you earn · first rider to accept gets it{offers.length > 1 ? ` · ${offers.length - 1} more waiting` : ''}
             </div>
             <div style={{ background: '#f4f8f5', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+              {offer.pickup && (
+                <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: `1px dashed ${C.line}` }}>
+                  🏪 <b>Pick up: {offer.pickup.name}</b>
+                  {myPos && offer.pickup.lat != null && offer.pickup.lng != null && (
+                    <span style={{ color: C.muted }}> · {kmFrom(myPos, { lat: offer.pickup.lat, lng: offer.pickup.lng })} km from you</span>
+                  )}
+                </div>
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 6 }}>
-                <span>{offer.distanceKm != null ? `🛵 ${offer.distanceKm} km` : '🛵 —'}</span>
+                <span>{offer.distanceKm != null ? `🛵 ${offer.distanceKm} km to customer` : '🛵 —'}</span>
                 <span>{offer.readyInMin === 0 ? '🍱 Food ready' : `🍱 Ready in ${offer.readyInMin} min`}</span>
               </div>
               <div>📍 {offer.address || 'Address on order'}</div>

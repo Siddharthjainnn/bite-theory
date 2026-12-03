@@ -355,12 +355,18 @@ public class RiderTrackingService extends Service {
         int ready = o.optInt("readyInMin", -1);
         if (ready >= 0) line.append(ready == 0 ? " · food ready" : " · ready in " + ready + " min");
         String address = o.optString("address", "");
+        // The server writes the lines (e.g. "On your route: BT-0105 · +₹26"), so wording
+        // can change without an app update; the built-in text is the fallback.
+        String title = o.optString("alarmTitle", "");
+        if (title.isEmpty()) title = "New order " + number + " · earn ₹" + o.optLong("pay", 0);
+        String text = o.optString("alarmText", "");
+        if (text.isEmpty()) text = line.toString();
         Notification n = new NotificationCompat.Builder(this, CH_ALARM)
             .setSmallIcon(R.drawable.ic_tracking)
-            .setContentTitle("New order " + number + " · earn ₹" + o.optLong("pay", 0))
-            .setContentText(line.toString())
+            .setContentTitle(title)
+            .setContentText(text)
             .setStyle(new NotificationCompat.BigTextStyle()
-                .bigText(line + (address.isEmpty() ? "" : "\n" + address) + "\nFirst rider to accept gets it."))
+                .bigText(text + (address.isEmpty() ? "" : "\n" + address) + "\nFirst rider to accept gets it."))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

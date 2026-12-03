@@ -21,12 +21,31 @@ export type TripStop = {
   customerName: string; customerMobile: string | null;
   address: string | null; landmark: string | null; instructions: string | null;
   lat: number | null; lng: number | null; cashToCollect: number; deliveredAt: string | null;
+  /* journey: when the rider reached the store / this customer; a reported problem */
+  atStoreAt?: string | null; atCustomerAt?: string | null; issue?: string | null;
 };
+export type PickupPoint = { name: string; address: string | null; lat: number | null; lng: number | null; mapsUrl: string | null };
 export type RiderTrip = {
   shiftStatus: 'online' | 'offline';
-  trip: { id: number; status: 'planned' | 'picked_up' | 'done' | 'cancelled'; stops: TripStop[] } | null;
+  trip: { id: number; status: 'planned' | 'picked_up' | 'done' | 'cancelled'; stops: TripStop[]; atStoreAt?: string | null } | null;
   next: { id: number; orders: number } | null;
+  /** where to collect the trip's bags */
+  pickup?: PickupPoint | null;
+  /** minutes to wait for a customer who doesn't answer */
+  customerWaitMin?: number;
 };
+
+const kmBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
+  const R = 6371, rad = (d: number) => (d * Math.PI) / 180;
+  const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2
+    + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+};
+const ISSUES: { kind: string; label: string }[] = [
+  { kind: 'wrong_address', label: 'Wrong / unclear address' },
+  { kind: 'damaged', label: 'Food damaged or spilled' },
+  { kind: 'other', label: 'Other problem' },
+];
 
 const navUrl = (s: TripStop) =>
   s.lat != null && s.lng != null
@@ -34,13 +53,17 @@ const navUrl = (s: TripStop) =>
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || '')}`;
 
 export default function RiderTripPanel({
-  api, onChanged, refreshKey,
+  api, onChanged, refreshKey, pos, onDeliver,
 }: {
   api: (path: string, init?: RequestInit) => Promise<unknown>;
   /** called after pickup / shift change so the page refreshes its order cards */
   onChanged: (trip: RiderTrip | null) => void;
   /** bump to make the panel reload alongside the page's own poll */
   refreshKey: number;
+  /** the phone's last known position (for distances and arrival checks) */
+  pos?: { lat: number; lng: number } | null;
+  /** open the page's delivery-code (OTP) screen for this order */
+  onDeliver?: (orderId: number) => void;
 }) {
   const [data, setData] = useState<RiderTrip | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +93,26 @@ export default function RiderTripPanel({
     finally { setBusy(false); }
   };
 
+  const [tick, setTick] = useState(() => Date.now());
+  const [issueFor, setIssueFor] = useState<number | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  /* Journey steps: arrival at the store / at a customer, or a problem at the door. */
+  const step = async (orderId: number, what: 'at-store' | 'at-customer' | 'issue', extra: Record<string, unknown> = {}) => {
+    setBusy(true); setErr('');
+    try {
+      await api(`/orders/${orderId}/rider/${what}`, {
+        method: 'POST', body: JSON.stringify({ ...(pos || {}), ...extra }),
+      });
+      setIssueFor(null);
+      await load();
+    } catch (e: unknown) { setErr(e instanceof Error ? e.message : 'Could not update'); }
+    finally { setBusy(false); }
+  };
+
   const pickup = async () => {
     if (!data?.trip) return;
     setBusy(true); setErr('');
@@ -85,6 +128,17 @@ export default function RiderTripPanel({
   const nextStop = left[0];
   const allPacked = trip ? trip.stops.every((s) => ['food_ready', 'assigned_to_delivery'].includes(s.status)) : false;
   const cash = left.reduce((n, s) => n + s.cashToCollect, 0);
+  const store = data.pickup || null;
+  const kmToStore = pos && store?.lat != null && store?.lng != null
+    ? Math.round(kmBetween(pos, { lat: store.lat, lng: store.lng }) * 10) / 10 : null;
+  const atStore = !!trip?.atStoreAt;
+  /* where the rider is in the journey: 1 store · 2 pick up · 3 customer · 4 deliver */
+  const phase = !trip ? 0
+    : trip.status === 'planned' ? (atStore ? 2 : 1)
+      : nextStop?.atCustomerAt ? 4 : 3;
+  const waitMin = data.customerWaitMin ?? 5;
+  const waitLeft = nextStop?.atCustomerAt
+    ? Math.max(0, Math.round((new Date(nextStop.atCustomerAt).getTime() + waitMin * 60_000 - tick) / 1000)) : null;
 
   return (
     <div style={{ margin: '0 14px 12px' }}>
@@ -114,6 +168,86 @@ export default function RiderTripPanel({
             </div>
             {cash > 0 && <div className="rtp-cash">Collect {money(cash)}</div>}
           </div>
+
+          <div className="rtp-steps">
+            {['Store', 'Pick up', 'Customer', 'Deliver'].map((label, i) => (
+              <span key={label} data-on={phase === i + 1 ? '1' : '0'} data-done={phase > i + 1 ? '1' : '0'}>
+                {phase > i + 1 ? '✓' : i + 1} {label}
+              </span>
+            ))}
+          </div>
+
+          {phase === 1 && (
+            <div className="rtp-task">
+              <div className="rtp-task-h">Go to the store</div>
+              <div className="rtp-task-b">
+                <b>{store?.name || 'Kitchen'}</b>
+                {kmToStore != null && <span> · {kmToStore} km away</span>}
+                {store?.address && <div className="rtp-addr">{store.address}</div>}
+              </div>
+              <div className="rtp-acts">
+                {store?.mapsUrl && (
+                  <a href={store.mapsUrl} target="_blank" rel="noopener noreferrer" className="rtp-nav">Navigate to store ↗</a>
+                )}
+                <button className="rtp-go" disabled={busy} onClick={() => step(trip.stops[0].orderId, 'at-store')}>
+                  I&apos;m at the store
+                </button>
+              </div>
+            </div>
+          )}
+          {phase === 2 && (
+            <div className="rtp-task">
+              <div className="rtp-task-h">Collect {trip.stops.length === 1 ? 'the bag' : `all ${trip.stops.length} bags`}</div>
+              <div className="rtp-task-b">Check each order number and the cash to collect, then start the trip.</div>
+            </div>
+          )}
+          {phase >= 3 && nextStop && (
+            <div className="rtp-task">
+              <div className="rtp-task-h">{phase === 3 ? 'Go to the customer' : 'At the customer'}</div>
+              <div className="rtp-task-b">
+                <b>{nextStop.customerName}</b> · {nextStop.orderNumber}
+                {pos && nextStop.lat != null && nextStop.lng != null && phase === 3 && (
+                  <span> · {Math.round(kmBetween(pos, { lat: nextStop.lat, lng: nextStop.lng }) * 10) / 10} km away</span>
+                )}
+                {nextStop.address && <div className="rtp-addr">{nextStop.address}</div>}
+                {nextStop.landmark && <div className="rtp-addr">Landmark: {nextStop.landmark}</div>}
+                {nextStop.instructions && <div className="rtp-note">“{nextStop.instructions}”</div>}
+                {nextStop.cashToCollect > 0 && <div className="rtp-note">Collect {money(nextStop.cashToCollect)} cash</div>}
+                {nextStop.issue && <div className="rtp-issue">Reported: {nextStop.issue}</div>}
+              </div>
+              <div className="rtp-acts">
+                {phase === 3 && <a href={navUrl(nextStop)} target="_blank" rel="noopener noreferrer" className="rtp-nav">Navigate ↗</a>}
+                {nextStop.customerMobile && <a href={`tel:${nextStop.customerMobile}`} className="rtp-call">Call</a>}
+                {phase === 3 && (
+                  <button className="rtp-go" disabled={busy} onClick={() => step(nextStop.orderId, 'at-customer')}>I&apos;ve arrived</button>
+                )}
+                {phase === 4 && onDeliver && (
+                  <button className="rtp-go" disabled={busy} onClick={() => onDeliver(nextStop.orderId)}>Enter code &amp; deliver</button>
+                )}
+              </div>
+              {phase === 4 && (
+                <div className="rtp-wait-box">
+                  {waitLeft != null && waitLeft > 0 ? (
+                    <>Customer not answering? Call, then wait <b>{Math.floor(waitLeft / 60)}:{String(waitLeft % 60).padStart(2, '0')}</b> before reporting.</>
+                  ) : (
+                    <button className="rtp-bad" disabled={busy}
+                      onClick={() => step(nextStop.orderId, 'issue', { kind: 'unreachable', note: `waited ${waitMin} min` })}>
+                      Customer not answering — tell the kitchen
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="rtp-more">
+                {issueFor === nextStop.orderId ? (
+                  ISSUES.map((i) => (
+                    <button key={i.kind} disabled={busy} onClick={() => step(nextStop.orderId, 'issue', { kind: i.kind })}>{i.label}</button>
+                  ))
+                ) : (
+                  <button onClick={() => setIssueFor(nextStop.orderId)}>Problem with this delivery?</button>
+                )}
+              </div>
+            </div>
+          )}
 
           <ol className="rtp-stops">
             {trip.stops.map((s) => {
@@ -148,13 +282,13 @@ export default function RiderTripPanel({
             })}
           </ol>
 
-          {trip.status === 'planned' && (
+          {trip.status === 'planned' && atStore && (
             <button className="rtp-pick" disabled={busy || !allPacked} onClick={pickup}>
               {busy ? 'Starting…' : allPacked ? `Picked up all ${trip.stops.length} — start trip` : 'Waiting for the kitchen…'}
             </button>
           )}
-          {trip.status === 'picked_up' && nextStop && (
-            <p className="rtp-hint">Deliver <b>{nextStop.orderNumber}</b> next. Mark it delivered with the customer&apos;s OTP below.</p>
+          {trip.status === 'planned' && !atStore && (
+            <p className="rtp-hint">Tap <b>I&apos;m at the store</b> when you reach it; the kitchen is told you&apos;re there.</p>
           )}
         </div>
       )}
@@ -168,6 +302,23 @@ export default function RiderTripPanel({
 }
 
 const CSS = `
+.rtp-steps{display:flex;gap:5px;margin:2px 0 10px;flex-wrap:wrap}
+.rtp-steps span{font-size:11px;font-weight:800;padding:4px 8px;border-radius:99px;background:#f1f4f2;color:${C.muted}}
+.rtp-steps span[data-on="1"]{background:${C.dark};color:#fff}
+.rtp-steps span[data-done="1"]{background:${C.greenSoft};color:${C.greenDeep}}
+.rtp-task{background:#f7faf8;border:1.5px solid ${C.green};border-radius:14px;padding:12px;margin-bottom:10px}
+.rtp-task-h{font-size:16px;font-weight:900;color:${C.ink};margin-bottom:4px}
+.rtp-task-b{font-size:13px;color:${C.ink};line-height:1.45}
+.rtp-go{padding:9px 13px;border-radius:10px;border:none;background:${C.green};color:#fff;font-weight:900;font-size:13px;
+  font-family:inherit;cursor:pointer}
+.rtp-go:disabled{opacity:.6}
+.rtp-wait-box{margin-top:10px;font-size:12.5px;color:${C.muted}}
+.rtp-bad{width:100%;padding:10px;border-radius:10px;border:1.5px solid #e6b3ad;background:#fff;color:#a93226;font-weight:800;
+  font-size:13px;font-family:inherit;cursor:pointer}
+.rtp-issue{margin-top:6px;font-size:12px;font-weight:800;color:#a93226}
+.rtp-more{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.rtp-more button{background:none;border:1px solid ${C.line};border-radius:99px;padding:5px 10px;font-size:11.5px;font-weight:700;
+  color:${C.muted};font-family:inherit;cursor:pointer}
 .rtp-shift{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:14px;
   background:#fdecea;border:1px solid #f3c6c0;margin-bottom:10px}
 .rtp-shift[data-on="1"]{background:${C.greenSoft};border-color:#cfe6d1}

@@ -89,6 +89,10 @@ type Order = {
   /* rider Accept / Reject: null = the rider has not answered yet */
   riderAcceptedAt?: string | null;
   riderRejectedNote?: string | null;
+  /* rider journey */
+  riderAtStoreAt?: string | null;
+  riderAtCustomerAt?: string | null;
+  deliveryIssueNote?: string | null;
 };
 type Rider = { id: number; name: string; isAvailable?: boolean };
 type OfferState = { ringing: number; declined: number; startedAt: string | null; alerted: boolean };
@@ -641,11 +645,26 @@ export default function LiveOrderBoard({
                     🛵 {['preparing_food', 'order_confirmed', 'food_ready'].includes(o.status) ? 'Reserved for' : 'With'} {reserved}
                     {onTrip && (stateOf(reservedId)?.plannedOrders ?? 0) > 1 ? ' · shared trip' : ''}
                     {'riderAcceptedAt' in o && !['out_for_delivery', 'arriving_soon'].includes(o.status) && (
-                      o.riderAcceptedAt
-                        ? <span style={{ color: C.greenDeep }}> · ✓ accepted</span>
-                        : <span style={{ color: C.orangeDeep }}> · ⏳ waiting to accept</span>
+                      !o.riderAcceptedAt
+                        ? <span style={{ color: C.orangeDeep }}> · ⏳ waiting to accept</span>
+                        : o.riderAtStoreAt
+                          ? <span style={{ color: C.greenDeep }}> · 🏪 at the store</span>
+                          : <span style={{ color: C.greenDeep }}> · ✓ coming to the store</span>
+                    )}
+                    {['out_for_delivery', 'arriving_soon'].includes(o.status) && (
+                      o.riderAtCustomerAt
+                        ? <span> · 📍 at the customer</span>
+                        : <span> · 🛵 on the way</span>
                     )}
                   </div>
+                )}
+
+                {o.deliveryIssueNote && !['delivered', 'cancelled'].includes(o.status) && (
+                  <div style={{
+                    marginTop: 8, display: 'inline-flex', gap: 6, alignItems: 'center',
+                    background: '#fdecea', color: '#a32d2d', borderRadius: 10, padding: '6px 10px',
+                    fontSize: 12, fontWeight: 800,
+                  }}>⚠ Rider: {o.deliveryIssueNote}{o.customerMobile ? ' · call the customer' : ''}</div>
                 )}
 
                 {!reserved && !porter && !pickup && ringing[o.id] && (() => {
