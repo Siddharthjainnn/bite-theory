@@ -412,6 +412,12 @@ const api = {
   },
 
   /* ----- Trips + dispatch (backend src/delivery) ----- */
+  /** Ring offers in progress, per order (riders ringing, declines, kitchen alerted). */
+  async offersBoard(): Promise<Record<number, { ringing: number; declined: number; startedAt: string | null; alerted: boolean }>> {
+    const r = await fetch(`${API_BASE}/delivery/offers`, { headers: ADMIN_KEY_HEADER() });
+    if (!r.ok) throw await apiError(r, 'Could not load rider offers');
+    return r.json();
+  },
   async dispatchSuggestions(): Promise<{ generatedAt: string; suggestions: Suggestion[]; riders: RiderStatus[] }> {
     const r = await fetch(`${API_BASE}/delivery/suggestions`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Could not load suggestions');

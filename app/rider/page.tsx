@@ -411,8 +411,47 @@ export default function RiderPage() {
     'riderAcceptedAt' in o && o.riderAcceptedAt == null
     && !['out_for_delivery', 'arriving_soon', 'delivered', 'cancelled'].includes(o.status)), [mine]);
 
+  /* ── Ring offers (Zomato style): the kitchen accepted an order and it is
+     offered to riders; the first to tap Accept gets it. Polled every 5 s
+     while the rider is online. */
+  type Offer = {
+    orderId: number; orderNumber: string; wave: number; address: string | null;
+    distanceKm: number | null; cashToCollect: number; pay: number; items: number; readyInMin: number;
+  };
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [offerMsg, setOfferMsg] = useState('');
   useEffect(() => {
-    if (!awaiting || hasTracker()) return; // v1.0.3+ rings natively
+    if (!rider || shiftOnline === false) {
+      void Promise.resolve().then(() => setOffers([]));
+      return;
+    }
+    let alive = true;
+    const load = () => {
+      api('/delivery/riders/me/offers')
+        .then((d) => { if (alive) setOffers(Array.isArray(d) ? d as Offer[] : []); })
+        .catch(() => { /* older backend without offers, or offline */ });
+    };
+    load();
+    const t = setInterval(load, 5000);
+    return () => { alive = false; clearInterval(t); };
+  }, [rider, shiftOnline]);
+  const offer = awaiting ? undefined : offers[0];
+
+  async function answerOffer(orderId: number, accept: boolean) {
+    if (!rider) return;
+    setAnswerBusy(true); setOfferMsg('');
+    try {
+      await api(`/delivery/offers/${orderId}/${accept ? 'accept' : 'decline'}`, { method: 'POST', body: '{}' });
+      setOffers((l) => l.filter((x) => x.orderId !== orderId));
+      if (accept) await refresh(rider);
+    } catch (e: unknown) {
+      setOffers((l) => l.filter((x) => x.orderId !== orderId));
+      setOfferMsg(e instanceof Error ? e.message : 'This order is no longer available.');
+    } finally { setAnswerBusy(false); }
+  }
+
+  useEffect(() => {
+    if ((!awaiting && !offer) || hasTracker()) return; // v1.0.3+ rings natively
     let ctx: AudioContext | null = null;
     const beep = () => {
       try {
@@ -432,7 +471,7 @@ export default function RiderPage() {
     beep();
     const t = setInterval(beep, 1500);
     return () => { clearInterval(t); void (ctx as AudioContext | null)?.close().catch(() => {}); };
-  }, [awaiting]);
+  }, [awaiting, offer?.orderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function answer(orderId: number, accept: boolean, reason?: string) {
     if (!rider) return;
@@ -894,6 +933,55 @@ export default function RiderPage() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Ring offer: first rider to accept gets it */}
+      {offer && !needDisclosure && (
+        <div style={{
+          position: 'fixed', inset: 0, zIndex: 74, background: 'rgba(4,22,15,.7)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 18,
+        }}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="offer-title" style={{
+            background: '#fff', borderRadius: 22, padding: 22, width: '100%', maxWidth: 380,
+            boxShadow: '0 24px 60px rgba(0,0,0,.4)', fontSize: 14, lineHeight: 1.5,
+          }}>
+            <div style={{ fontSize: 40, textAlign: 'center' }}>🔔</div>
+            <div id="offer-title" style={{ fontWeight: 800, fontSize: 20, textAlign: 'center', margin: '4px 0 0' }}>
+              New order {offer.orderNumber}
+            </div>
+            <div style={{ textAlign: 'center', fontSize: 30, fontWeight: 900, color: C.greenDeep, margin: '2px 0' }}>
+              ₹{offer.pay}
+            </div>
+            <div style={{ textAlign: 'center', color: C.muted, fontSize: 12.5, marginBottom: 12 }}>
+              you earn · first rider to accept gets it{offers.length > 1 ? ` · ${offers.length - 1} more waiting` : ''}
+            </div>
+            <div style={{ background: '#f4f8f5', borderRadius: 14, padding: 12, marginBottom: 14 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 6 }}>
+                <span>{offer.distanceKm != null ? `🛵 ${offer.distanceKm} km` : '🛵 —'}</span>
+                <span>{offer.readyInMin === 0 ? '🍱 Food ready' : `🍱 Ready in ${offer.readyInMin} min`}</span>
+              </div>
+              <div>📍 {offer.address || 'Address on order'}</div>
+              <div style={{ marginTop: 6, fontWeight: 700 }}>
+                {offer.cashToCollect > 0 ? `💵 Collect ${money(offer.cashToCollect)} cash` : '✅ Paid online, nothing to collect'}
+                {offer.items ? <span style={{ color: C.muted, fontWeight: 600 }}> · {offer.items} item{offer.items === 1 ? '' : 's'}</span> : null}
+              </div>
+            </div>
+            <button disabled={answerBusy} onClick={() => answerOffer(offer.orderId, true)}
+              style={{ ...btn(C.green), width: '100%', fontSize: 17, padding: '15px 0' }}>
+              {answerBusy ? 'Sending…' : 'Accept order'}
+            </button>
+            <button disabled={answerBusy} onClick={() => answerOffer(offer.orderId, false)}
+              style={{ ...btn('#fff', C.muted), width: '100%', marginTop: 10, border: `1.5px solid ${C.line}` }}>
+              Decline
+            </button>
+          </div>
+        </div>
+      )}
+      {offerMsg && !offer && (
+        <div onClick={() => setOfferMsg('')} style={{
+          position: 'fixed', left: 16, right: 16, bottom: 20, zIndex: 76, background: C.dark, color: '#fff',
+          borderRadius: 14, padding: '12px 14px', fontWeight: 700, fontSize: 13.5, textAlign: 'center',
+        }}>{offerMsg}</div>
       )}
 
       {/* New order: must be accepted or rejected (can't be dismissed) */}

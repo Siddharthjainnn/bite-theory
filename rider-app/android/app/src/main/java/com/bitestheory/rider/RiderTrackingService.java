@@ -99,6 +99,11 @@ public class RiderTrackingService extends Service {
     private Location lastLocation;
     /** order id → [times rung, last rung at] while it waits for Accept/Reject */
     private final Map<Long, long[]> alarms = new HashMap<>();
+    /** ring offers (first to accept gets it): order id → [times rung, last rung at] */
+    private final Map<Long, long[]> offerAlarms = new HashMap<>();
+    /** offers are polled this often while on duty */
+    private static final long OFFER_POLL_MS = 5_000;
+    private volatile boolean polling = false;
 
     private final Runnable heartbeat = new Runnable() {
         @Override public void run() {
@@ -107,6 +112,13 @@ public class RiderTrackingService extends Service {
                 ping(lastLocation);
             }
             main.postDelayed(this, intervalMs);
+        }
+    };
+
+    private final Runnable offerPoll = new Runnable() {
+        @Override public void run() {
+            pollOffers();
+            main.postDelayed(this, OFFER_POLL_MS);
         }
     };
 
@@ -156,6 +168,8 @@ public class RiderTrackingService extends Service {
         startLocationUpdates();
         main.removeCallbacks(heartbeat);
         main.postDelayed(heartbeat, intervalMs);
+        main.removeCallbacks(offerPoll);
+        main.post(offerPoll);
         return START_STICKY;
     }
 
@@ -265,6 +279,103 @@ public class RiderTrackingService extends Service {
         if ("offline".equals(shift) && active == 0) stopTracking();
     }
 
+    /* ── ring offers: GET /delivery/riders/me/offers every 5 s ─────────────── */
+
+    private String apiBase() {
+        String u = url;
+        if (u == null) return null;
+        int i = u.indexOf("/delivery-partners/");
+        return i > 0 ? u.substring(0, i) : null;
+    }
+
+    private void pollOffers() {
+        final String base = apiBase();
+        final String t = token;
+        if (base == null || t == null || polling) return;
+        polling = true;
+        net.execute(() -> {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(base + "/delivery/riders/me/offers").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestProperty("x-rider-token", t);
+                int code = c.getResponseCode();
+                if (code == 401) {
+                    main.post(this::sessionExpired);
+                    return;
+                }
+                if (code >= 200 && code < 300) {
+                    String text = read(c.getInputStream());
+                    final JSONArray list = text.isEmpty() ? new JSONArray() : new JSONArray(text);
+                    main.post(() -> handleOffers(list));
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "offer poll failed", e);
+            } finally {
+                if (c != null) c.disconnect();
+                polling = false;
+            }
+        });
+    }
+
+    private void handleOffers(JSONArray list) {
+        long now = System.currentTimeMillis();
+        Set<Long> live = new HashSet<>();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            long id = o.optLong("orderId");
+            if (id <= 0) continue;
+            live.add(id);
+            long[] a = offerAlarms.get(id);
+            if (a == null || (a[0] < ALARM_MAX_RINGS && now - a[1] >= ALARM_REPEAT_MS)) {
+                offerAlarm(id, o);
+                offerAlarms.put(id, new long[] { a == null ? 1 : a[0] + 1, now });
+            }
+        }
+        // Taken by someone else, withdrawn or answered: stop ringing.
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        for (Long id : new HashSet<>(offerAlarms.keySet())) {
+            if (!live.contains(id)) {
+                offerAlarms.remove(id);
+                if (nm != null) nm.cancel(NOTIF_ALARM_BASE + (int) (id % 100000));
+            }
+        }
+    }
+
+    private void offerAlarm(long orderId, JSONObject o) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String number = o.optString("orderNumber", "#" + orderId);
+        StringBuilder line = new StringBuilder();
+        if (!o.isNull("distanceKm")) line.append(o.optDouble("distanceKm")).append(" km · ");
+        long cash = o.optLong("cashToCollect", 0);
+        line.append(cash > 0 ? "Collect ₹" + cash + " cash" : "Paid online");
+        int ready = o.optInt("readyInMin", -1);
+        if (ready >= 0) line.append(ready == 0 ? " · food ready" : " · ready in " + ready + " min");
+        String address = o.optString("address", "");
+        Notification n = new NotificationCompat.Builder(this, CH_ALARM)
+            .setSmallIcon(R.drawable.ic_tracking)
+            .setContentTitle("New order " + number + " · earn ₹" + o.optLong("pay", 0))
+            .setContentText(line.toString())
+            .setStyle(new NotificationCompat.BigTextStyle()
+                .bigText(line + (address.isEmpty() ? "" : "\n" + address) + "\nFirst rider to accept gets it."))
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+            .setVibrate(new long[] { 0, 800, 400, 800, 400, 800 })
+            .setTimeoutAfter(80_000)
+            .setAutoCancel(true)
+            .setContentIntent(openApp())
+            .addAction(0, "Accept", orderAction(OrderActionReceiver.OFFER_ACCEPT, orderId, number))
+            .addAction(0, "Decline", orderAction(OrderActionReceiver.OFFER_DECLINE, orderId, number))
+            .build();
+        n.flags |= Notification.FLAG_INSISTENT;
+        nm.notify(NOTIF_ALARM_BASE + (int) (orderId % 100000), n);
+    }
+
     /** Alarm-style ring with Accept / Reject buttons, also on the lock screen. */
     private void orderAlarm(long orderId, String orderNumber) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -293,7 +404,10 @@ public class RiderTrackingService extends Service {
         i.setAction(action);
         i.putExtra(OrderActionReceiver.EXTRA_ORDER_ID, orderId);
         i.putExtra(OrderActionReceiver.EXTRA_ORDER_NUMBER, orderNumber);
-        int req = (int) (orderId % 100000) * 2 + (OrderActionReceiver.ACCEPT.equals(action) ? 0 : 1);
+        int kind = OrderActionReceiver.ACCEPT.equals(action) ? 0
+            : OrderActionReceiver.REJECT.equals(action) ? 1
+            : OrderActionReceiver.OFFER_ACCEPT.equals(action) ? 2 : 3;
+        int req = (int) (orderId % 100000) * 4 + kind;
         return PendingIntent.getBroadcast(this, req, i,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
@@ -387,6 +501,7 @@ public class RiderTrackingService extends Service {
     public void onDestroy() {
         running = false;
         main.removeCallbacks(heartbeat);
+        main.removeCallbacks(offerPoll);
         if (fused != null && callback != null) fused.removeLocationUpdates(callback);
         net.shutdownNow();
         super.onDestroy();

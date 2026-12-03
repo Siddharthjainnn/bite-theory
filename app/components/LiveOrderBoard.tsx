@@ -91,6 +91,7 @@ type Order = {
   riderRejectedNote?: string | null;
 };
 type Rider = { id: number; name: string; isAvailable?: boolean };
+type OfferState = { ringing: number; declined: number; startedAt: string | null; alerted: boolean };
 
 /* Each entry is ONE button. `chain` is the sequence of server transitions it
    performs, every hop legal per src/orders/order-status.machine.ts. */
@@ -186,6 +187,8 @@ export default function LiveOrderBoard({
     assignRider: (id: number, partnerId: number) => Promise<unknown>;
     listRidersForAssignment: () => Promise<unknown[]>;
     getOrderFull: (id: number) => Promise<Record<string, unknown>>;
+    /** ring offers (riders' phones ringing; first to accept gets it) */
+    offersBoard?: () => Promise<Record<number, OfferState>>;
   } & DispatchApi & TripsApi;
   showToast: (m: string) => void;
 }) {
@@ -198,6 +201,7 @@ export default function LiveOrderBoard({
   const [dispatchFor, setDispatchFor] = useState<number | null>(null);
   /* dispatch: who should carry each order, and rider states */
   const [sugg, setSugg] = useState<Record<number, Suggestion>>({});
+  const [ringing, setRinging] = useState<Record<number, OfferState>>({});
   /* "now" for render-time comparisons (late promises), refreshed every poll */
   const [now, setNow] = useState(() => Date.now());
   const [riderStates, setRiderStates] = useState<RiderStatus[]>([]);
@@ -227,6 +231,8 @@ export default function LiveOrderBoard({
         /* older backend without /delivery: the board still works without it */
         api.dispatchSuggestions().catch(() => null),
       ]);
+      /* older backend without offers: no ringing chips */
+      void api.offersBoard?.().then(setRinging).catch(() => setRinging({}));
       setOrders((o || []) as Order[]);
       setRiders((r || []) as Rider[]);
       setNow(Date.now());
@@ -641,6 +647,26 @@ export default function LiveOrderBoard({
                     )}
                   </div>
                 )}
+
+                {!reserved && !porter && !pickup && ringing[o.id] && (() => {
+                  const r = ringing[o.id];
+                  const secs = r.startedAt ? Math.max(0, Math.round((now - new Date(r.startedAt).getTime()) / 1000)) : 0;
+                  const t = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+                  return (
+                    <div style={{
+                      marginTop: 8, display: 'inline-flex', gap: 6, alignItems: 'center',
+                      background: r.alerted ? '#fdecea' : '#e8f5e9', color: r.alerted ? '#a32d2d' : C.greenDeep,
+                      borderRadius: 10, padding: '6px 10px', fontSize: 12, fontWeight: 800,
+                    }}>
+                      {r.alerted
+                        ? `⚠ No rider accepted yet (${t}) · assign one or book Porter`
+                        : r.ringing
+                          ? `📣 Ringing ${r.ringing} rider${r.ringing === 1 ? '' : 's'} · ${t}`
+                          : '📣 Waiting for a rider to come online'}
+                      {r.declined ? ` · ${r.declined} declined` : ''}
+                    </div>
+                  );
+                })()}
 
                 {!reserved && !porter && !pickup && o.riderRejectedNote && (
                   <div style={{

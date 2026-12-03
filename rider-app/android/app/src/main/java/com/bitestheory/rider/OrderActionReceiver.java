@@ -25,6 +25,9 @@ public class OrderActionReceiver extends BroadcastReceiver {
 
     static final String ACCEPT = "com.bitestheory.rider.ORDER_ACCEPT";
     static final String REJECT = "com.bitestheory.rider.ORDER_REJECT";
+    /** ring offers: first rider to accept gets the order */
+    static final String OFFER_ACCEPT = "com.bitestheory.rider.OFFER_ACCEPT";
+    static final String OFFER_DECLINE = "com.bitestheory.rider.OFFER_DECLINE";
     static final String EXTRA_ORDER_ID = "orderId";
     static final String EXTRA_ORDER_NUMBER = "orderNumber";
 
@@ -33,7 +36,8 @@ public class OrderActionReceiver extends BroadcastReceiver {
         final String action = intent.getAction();
         final long orderId = intent.getLongExtra(EXTRA_ORDER_ID, 0);
         final String number = intent.getStringExtra(EXTRA_ORDER_NUMBER);
-        if (orderId <= 0 || (!ACCEPT.equals(action) && !REJECT.equals(action))) return;
+        final boolean offer = OFFER_ACCEPT.equals(action) || OFFER_DECLINE.equals(action);
+        if (orderId <= 0 || (!offer && !ACCEPT.equals(action) && !REJECT.equals(action))) return;
 
         final Context app = context.getApplicationContext();
         final NotificationManager nm = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
@@ -48,8 +52,10 @@ public class OrderActionReceiver extends BroadcastReceiver {
             return;
         }
         final String base = pingUrl.substring(0, pingUrl.indexOf("/delivery-partners/"));
-        final boolean accept = ACCEPT.equals(action);
-        final String url = base + "/orders/" + orderId + (accept ? "/rider/accept" : "/rider/reject");
+        final boolean accept = ACCEPT.equals(action) || OFFER_ACCEPT.equals(action);
+        final String url = offer
+            ? base + "/delivery/offers/" + orderId + (accept ? "/accept" : "/decline")
+            : base + "/orders/" + orderId + (accept ? "/rider/accept" : "/rider/reject");
 
         final PendingResult pending = goAsync();
         new Thread(() -> {
@@ -63,7 +69,7 @@ public class OrderActionReceiver extends BroadcastReceiver {
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json");
                 c.setRequestProperty("x-rider-token", token);
-                String body = accept ? "{}" : "{\"reason\":\"Rejected from notification\"}";
+                String body = accept ? "{}" : "{\"reason\":\"" + (offer ? "Declined" : "Rejected") + " from notification\"}";
                 try (OutputStream os = c.getOutputStream()) {
                     os.write(body.getBytes(StandardCharsets.UTF_8));
                 }
@@ -75,8 +81,11 @@ public class OrderActionReceiver extends BroadcastReceiver {
             }
             if (code >= 200 && code < 300) {
                 confirm(app, nm, alarmId,
-                    (accept ? "Accepted " : "Rejected ") + number,
-                    accept ? "Open the app for the address and navigation." : "The kitchen will assign someone else.");
+                    (accept ? "Accepted " : offer ? "Declined " : "Rejected ") + number,
+                    accept ? "It's yours. Open the app for the address and navigation."
+                        : offer ? "You won't be offered this order again." : "The kitchen will assign someone else.");
+            } else if (offer && accept && code == 409) {
+                confirm(app, nm, alarmId, "Missed " + number, "Another rider accepted it first.");
             } else {
                 confirm(app, nm, alarmId, "Could not " + (accept ? "accept " : "reject ") + number,
                     "Open the app and try again" + (code > 0 ? " (error " + code + ")." : ". Check your internet."));

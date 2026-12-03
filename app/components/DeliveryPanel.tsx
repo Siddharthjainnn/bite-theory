@@ -57,7 +57,11 @@ const RULES: { key: string; label: string; help: string; unit?: string; kind: 'n
   { key: 'porterArrivalMin', label: 'Porter arrival time', help: 'used until the model learns it', unit: 'min', kind: 'num', min: 1, max: 60 },
   { key: 'defaultSpeedKmph', label: 'Rider speed (fallback)', help: 'straight-line km/h incl. traffic; learned later', unit: 'km/h', kind: 'num', min: 3, max: 60 },
   { key: 'kitchenParallel', label: 'Kitchen cooks at once', help: 'orders before the queue slows the promise', kind: 'num', min: 1, max: 20 },
-  { key: 'autoDispatch', label: 'Auto-dispatch', help: 'assign riders and trips without a tap (Porter still needs you)', kind: 'bool' },
+  { key: 'riderOffers', label: 'Ring riders for orders', help: 'when the kitchen accepts, riders\' phones ring; the first to accept gets it (Zomato style)', kind: 'bool' },
+  { key: 'offerWaveSize', label: 'Riders who ring first', help: 'the best riders for the order (on time, fewest trips today, cash room)', kind: 'num', min: 1, max: 10 },
+  { key: 'offerWaveSec', label: 'Then ring everyone after', help: 'if none of them accepts', unit: 'sec', kind: 'num', min: 5, max: 300 },
+  { key: 'offerAlertSec', label: 'Alert the kitchen after', help: 'no rider accepted yet (WhatsApp + Live Orders); phones keep ringing', unit: 'sec', kind: 'num', min: 30, max: 900 },
+  { key: 'autoDispatch', label: 'Auto-dispatch', help: 'only when ringing riders is off: assign riders and trips without a tap', kind: 'bool' },
 ];
 
 export default function DeliveryPanel({ api, showToast }: { api: DeliveryApi & WhatsAppApi; showToast: (m: string) => void }) {
