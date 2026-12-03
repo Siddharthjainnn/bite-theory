@@ -15,10 +15,13 @@ export const metadata: Metadata = {
 const UPDATED = '3 December 2026';
 const EMAIL = 'support@bitestheory.com';
 
+const ul: React.CSSProperties = { listStyle: 'disc', paddingLeft: 22, margin: '0 0 12px' };
 const h2: React.CSSProperties = { fontSize: 17, margin: '26px 0 8px', color: '#0D3B2E' };
 
 export default function RiderPrivacyPage() {
   return (
+    /* the site's body is dark green (globals.css); this page needs its own white sheet */
+    <div style={{ background: '#fff', minHeight: '100vh', colorScheme: 'light' }}>
     <main style={{ maxWidth: 720, margin: '0 auto', padding: '28px 18px 48px', fontFamily: 'system-ui, -apple-system, Roboto, sans-serif', color: '#1c2b25', lineHeight: 1.65, fontSize: 15 }}>
       <a href="/rider" style={{ color: '#2e7d32', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>← Back to rider app</a>
       <h1 style={{ fontSize: 24, margin: '14px 0 4px', color: '#0D3B2E' }}>Bites Theory Rider: Privacy Policy</h1>
@@ -39,9 +42,9 @@ export default function RiderPrivacyPage() {
       </p>
 
       <h2 style={h2}>What we collect</h2>
-      <ul>
+      <ul style={ul}>
         <li>
-          <b>Precise location (GPS), only while you have an active delivery.</b> From the
+          <b>Precise location (GPS), only while you have an active delivery.</b>{' '}From the
           moment an order is assigned to you until it is delivered, the app sends your
           location to our server about every 15 seconds. This keeps running when the app
           is in the background or the screen is locked, and Android shows a
@@ -60,7 +63,7 @@ export default function RiderPrivacyPage() {
       <p>The app does not access your contacts, photos, files, camera or microphone.</p>
 
       <h2 style={h2}>Why we use it</h2>
-      <ul>
+      <ul style={ul}>
         <li>To show the customer where their order is on the live tracking map.</li>
         <li>To tell the customer when you are about to arrive (within about 1 km).</li>
         <li>To confirm the order was delivered at the right address.</li>
@@ -87,7 +90,7 @@ export default function RiderPrivacyPage() {
       </p>
 
       <h2 style={h2}>Your choices</h2>
-      <ul>
+      <ul style={ul}>
         <li>You can turn off location for the app in your phone settings at any time. While it is off, customers cannot see you on the map.</li>
         <li>You can ask us for a copy of your data, to correct it, or to delete your rider account by emailing <a href={`mailto:${EMAIL}`}>{EMAIL}</a>. We will reply within 30 days. Records we must keep by law are kept until that period ends.</li>
       </ul>
@@ -101,5 +104,6 @@ export default function RiderPrivacyPage() {
         <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
       </p>
     </main>
+    </div>
   );
 }
