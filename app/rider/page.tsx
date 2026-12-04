@@ -729,13 +729,8 @@ export default function RiderPage() {
         api={api} onChanged={onTrip} refreshKey={tripKey}
         pos={myPos}
         onDeliver={(id) => { void setStatus(id, 'delivered'); }}
+        onQr={(id) => { void showQr(id); }}
       />
-
-      {/* Phase 2: rain banner, target progress, peak bonuses, weekly payout */}
-      <RiderIncentives api={api} refreshKey={tripKey} />
-
-      {/* Daily pay: what is paid tomorrow, cash to hand in (UPI or counter code), UPI ID */}
-      <RiderWallet api={api} refreshKey={tripKey} riderName={rider.name} riderMobile={rider.mobile} />
 
       {/* my active deliveries */}
       <div style={{ margin: '0 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>
@@ -872,6 +867,13 @@ export default function RiderPage() {
           </div>
         </div>
       )}
+
+      {/* Money comes after the work: incentives and pay & cash below the active orders */}
+      {/* Phase 2: rain banner, target progress, peak bonuses, weekly summary */}
+      <RiderIncentives api={api} refreshKey={tripKey} />
+
+      {/* Daily pay: what is paid next, cash to hand in (UPI or counter code), UPI ID */}
+      <RiderWallet api={api} refreshKey={tripKey} riderName={rider.name} riderMobile={rider.mobile} />
 
       {/* #13/#16: completed deliveries history */}
       <div style={{ margin: '18px 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>

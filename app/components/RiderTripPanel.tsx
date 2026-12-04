@@ -9,8 +9,9 @@
  *  - "Picked up all": one tap at the kitchen takes every bag out for delivery.
  *  - What is queued next, so the rider knows to come straight back.
  *
- * Delivering a stop (OTP, UPI QR, cash) stays on the order cards below, so
- * those flows are unchanged; this panel only adds the order and the pickup.
+ * At the customer, a cash order offers "Cash received" or "Pay by UPI QR"
+ * (the page's doorstep QR); both end in the same 4-digit OTP check. The order
+ * cards below keep the same buttons.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -53,7 +54,7 @@ const navUrl = (s: TripStop) =>
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || '')}`;
 
 export default function RiderTripPanel({
-  api, onChanged, refreshKey, pos, onDeliver,
+  api, onChanged, refreshKey, pos, onDeliver, onQr,
 }: {
   api: (path: string, init?: RequestInit) => Promise<unknown>;
   /** called after pickup / shift change so the page refreshes its order cards */
@@ -64,6 +65,8 @@ export default function RiderTripPanel({
   pos?: { lat: number; lng: number } | null;
   /** open the page's delivery-code (OTP) screen for this order */
   onDeliver?: (orderId: number) => void;
+  /** cash orders: customer pays by UPI QR instead of cash (doorstep QR on the page) */
+  onQr?: (orderId: number) => void;
 }) {
   const [data, setData] = useState<RiderTrip | null>(null);
   const [busy, setBusy] = useState(false);
@@ -221,10 +224,21 @@ export default function RiderTripPanel({
                 {phase === 3 && (
                   <button className="rtp-go" disabled={busy} onClick={() => step(nextStop.orderId, 'at-customer')}>I&apos;ve arrived</button>
                 )}
-                {phase === 4 && onDeliver && (
+                {phase === 4 && onDeliver && !(nextStop.cashToCollect > 0 && onQr) && (
                   <button className="rtp-go" disabled={busy} onClick={() => onDeliver(nextStop.orderId)}>Enter code &amp; deliver</button>
                 )}
               </div>
+              {/* Cash order: the customer chooses: cash in hand, or UPI QR on the rider's phone */}
+              {phase === 4 && onDeliver && onQr && nextStop.cashToCollect > 0 && (
+                <div className="rtp-pay">
+                  <div className="rtp-pay-h">Customer pays {money(nextStop.cashToCollect)}. How?</div>
+                  <div className="rtp-pay-btns">
+                    <button className="rtp-go" disabled={busy} onClick={() => onDeliver(nextStop.orderId)}>💵 Cash received</button>
+                    <button className="rtp-qr" disabled={busy} onClick={() => onQr(nextStop.orderId)}>📱 Pay by UPI QR</button>
+                  </div>
+                  <div className="rtp-pay-n">Then enter the customer&apos;s 4-digit code.</div>
+                </div>
+              )}
               {phase === 4 && (
                 <div className="rtp-wait-box">
                   {waitLeft != null && waitLeft > 0 ? (
@@ -330,6 +344,13 @@ const CSS = `
 .rtp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
 .rtp-eyebrow{font-size:10.5px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;color:${C.greenDeep}}
 .rtp-title{font-size:17px;font-weight:900;color:${C.ink}}
+.rtp-pay{margin-top:10px;border:1px solid #f3d9a8;background:#fff8ea;border-radius:12px;padding:10px;display:grid;gap:8px}
+.rtp-pay-h{font-weight:900;font-size:14px;color:#7a4a00}
+.rtp-pay-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.rtp-pay-btns .rtp-go{width:100%}
+.rtp-qr{background:#0d47a1;color:#fff;border:none;border-radius:12px;padding:12px 10px;font-weight:800;font-size:14px;cursor:pointer;min-height:46px}
+.rtp-qr:disabled{opacity:.6}
+.rtp-pay-n{font-size:11.5px;color:#7a4a00}
 .rtp-cash{background:#fdecea;color:#a93226;font-weight:900;font-size:12.5px;padding:6px 10px;border-radius:99px;white-space:nowrap}
 .rtp-stops{list-style:none;margin:0;padding:0}
 .rtp-stops li{display:flex;gap:11px;padding:10px 0;border-top:1px dashed ${C.line}}
