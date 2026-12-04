@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { C, money, API_BASE, ApiOrder } from '../lib/bite';
 import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
 import RiderIncentives from '../components/RiderIncentives';
+import RiderWallet from '../components/RiderWallet';
 import {
   askNotificationPermission, hasTracker, inRiderApp, nativeSend, openAppSettings,
   startNativeGps, startTracker, stopTracker, trackerStatus,
@@ -51,6 +52,8 @@ interface RiderEarnings {
   week: { amount: number; deliveries: number; bonus?: number };
   cashInHand: number; codCollected: number; codDeposited: number;
   cashCap?: number; cashCapReached?: boolean; cashHeadroom?: number;
+  /* daily pay: unpaid pay is netted against cash; the limit applies to what is still owed */
+  unpaidPay?: number; cashOwed?: number;
   history: { orderId: number; orderNumber?: string; baseFare: number;
     distancePay: number; tip: number; total: number; createdAt: string;
     batchBonus?: number; bonus?: number;
@@ -637,7 +640,8 @@ export default function RiderPage() {
           {(() => {
             const cap = Number(earnings.cashCap ?? 0);
             const blockedNow = !!earnings.cashCapReached;
-            const near = cap > 0 && !blockedNow && earnings.cashInHand >= cap * 0.7;
+            const owes = earnings.cashOwed ?? earnings.cashInHand;
+            const near = cap > 0 && !blockedNow && owes >= cap * 0.7;
             /* Show the wall BEFORE the rider hits it. Being refused an order
                mid-shift with no warning is how you lose good riders. */
             const skin = blockedNow
@@ -649,29 +653,36 @@ export default function RiderPage() {
               <div style={{ background: skin.bg, border: `1px solid ${skin.bd}`, borderRadius: 12, padding: 10, fontSize: 12.5 }}>
                 <div style={{ color: skin.tint }}>
                   💵 <b>COD cash in hand: {money(earnings.cashInHand)}</b>
-                  {cap > 0 && <span style={{ color: C.muted }}> / {money(cap)} limit</span>}
+                  {cap > 0 && earnings.cashOwed == null && <span style={{ color: C.muted }}> / {money(cap)} limit</span>}
                 </div>
+                {earnings.cashOwed != null && Number(earnings.unpaidPay) > 0 && (
+                  <div style={{ color: C.muted, marginTop: 2 }}>
+                    Your unpaid pay {money(Number(earnings.unpaidPay))} counts against it → you owe <b style={{ color: skin.tint }}>{money(owes)}</b>
+                    {cap > 0 && <> / {money(cap)} limit</>}
+                  </div>
+                )}
                 {cap > 0 && (
                   <div style={{ height: 5, background: '#00000012', borderRadius: 3, margin: '7px 0 5px', overflow: 'hidden' }}>
                     <div style={{
                       height: '100%',
-                      width: `${Math.min(100, (earnings.cashInHand / cap) * 100)}%`,
+                      width: `${Math.min(100, (owes / cap) * 100)}%`,
                       background: blockedNow ? '#a32d2d' : near ? '#ba7517' : C.green,
                     }} />
                   </div>
                 )}
                 {blockedNow ? (
                   <div style={{ color: '#a32d2d', fontWeight: 700, marginTop: 2 }}>
-                    Cash limit reached — no new cash orders until you deposit.
-                    You can still take prepaid orders.
+                    Cash limit reached — no new cash orders until you hand in cash.
+                    You can still take prepaid orders. <a href="#wallet" style={{ color: '#a32d2d' }}>Hand in now ›</a>
                   </div>
                 ) : near ? (
                   <div style={{ color: '#854f0b', marginTop: 2 }}>
-                    {money(Number(earnings.cashHeadroom ?? 0))} left before cash orders pause. Deposit soon.
+                    {money(Number(earnings.cashHeadroom ?? 0))} left before cash orders pause. <a href="#wallet" style={{ color: '#854f0b', fontWeight: 700 }}>Hand in cash ›</a>
                   </div>
                 ) : (
                   <div style={{ color: C.muted, marginTop: 2 }}>
-                    Collected {money(earnings.codCollected)} · Deposited {money(earnings.codDeposited)} — deposit at the kitchen.
+                    Collected {money(earnings.codCollected)} · Handed in {money(earnings.codDeposited)}
+                    {earnings.cashInHand > 0 && <> · <a href="#wallet" style={{ color: C.greenDeep, fontWeight: 700 }}>Hand in ›</a></>}
                   </div>
                 )}
               </div>
@@ -722,6 +733,9 @@ export default function RiderPage() {
 
       {/* Phase 2: rain banner, target progress, peak bonuses, weekly payout */}
       <RiderIncentives api={api} refreshKey={tripKey} />
+
+      {/* Daily pay: what is paid tomorrow, cash to hand in (UPI or counter code), UPI ID */}
+      <RiderWallet api={api} refreshKey={tripKey} riderName={rider.name} riderMobile={rider.mobile} />
 
       {/* my active deliveries */}
       <div style={{ margin: '0 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>

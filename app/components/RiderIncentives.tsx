@@ -183,7 +183,7 @@ export default function RiderIncentives({
             </button>
           )}
           <button onClick={() => setOpen(open === 'weeks' ? 'none' : 'weeks')} style={linkBtn}>
-            {open === 'weeks' ? 'Hide payouts' : `Weekly payout${thisWeek && thisWeek.due > 0 ? ` · ${money(thisWeek.due)} due` : ''} ▾`}
+            {open === 'weeks' ? 'Hide weeks' : `Weekly summary${thisWeek && thisWeek.earned > 0 ? ` · ${money(thisWeek.earned)} this week` : ''} ▾`}
           </button>
         </div>
 
@@ -209,14 +209,14 @@ export default function RiderIncentives({
                   <b>{day(s.weekStart)} – {day(s.weekEnd)}</b>
                   <span style={{
                     fontWeight: 800, fontSize: 11.5, padding: '2px 8px', borderRadius: 99,
-                    background: s.due > 0 ? C.orangeSoft : C.greenSoft, color: s.due > 0 ? C.orangeDeep : C.greenDeep,
-                  }}>{s.due > 0 ? `${money(s.due)} due` : s.earned > 0 ? 'Paid' : 'No deliveries'}</span>
+                    background: C.greenSoft, color: C.greenDeep,
+                  }}>{s.earned > 0 ? `Earned ${money(s.earned)}` : 'No deliveries'}</span>
                 </div>
                 <div style={{ color: C.muted, marginTop: 4, lineHeight: 1.6 }}>
                   {s.deliveries} deliveries · pay {money(s.deliveryPay)}{s.tips > 0 ? ` (tips ${money(s.tips)})` : ''}
                   {' · '}bonuses {money(s.bonuses)}<br />
-                  Earned <b style={{ color: C.ink }}>{money(s.earned)}</b> · Paid {money(s.paidOut)}
-                  {s.cashAdjusted > 0 && ` + ${money(s.cashAdjusted)} kept from COD cash`}
+                  Paid out this week {money(s.paidOut)}
+                  {s.cashAdjusted > 0 && ` + ${money(s.cashAdjusted)} kept from COD cash`} · daily pay details in My pay &amp; cash
                 </div>
               </div>
             ))}

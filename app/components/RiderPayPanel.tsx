@@ -11,6 +11,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_BASE, C, money } from '../lib/bite';
+import DailyPayPanel from './DailyPayPanel';
 
 type Kind = 'daily_target' | 'weekly_target' | 'peak' | 'surge' | 'long_distance' | 'wait_pay';
 type Slab = { orders: number; amount: number };
@@ -101,7 +102,7 @@ function rule(s: Scheme): string {
 export default function RiderPayPanel({
   adminHeaders, showToast,
 }: { adminHeaders: () => Record<string, string>; showToast: (m: string) => void }) {
-  const [tab, setTab] = useState<'schemes' | 'payouts'>('schemes');
+  const [tab, setTab] = useState<'schemes' | 'daily' | 'payouts'>('schemes');
   const [schemes, setSchemes] = useState<Scheme[] | null>(null);
   const [budget, setBudget] = useState<Budget | null>(null);
   const [budgetDraft, setBudgetDraft] = useState('');
@@ -138,7 +139,7 @@ export default function RiderPayPanel({
   }, [call, week]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => (tab === 'schemes' ? loadSchemes() : loadPayouts()));
+    void Promise.resolve().then(() => (tab === 'schemes' ? loadSchemes() : tab === 'payouts' ? loadPayouts() : undefined));
   }, [tab, loadSchemes, loadPayouts]);
 
   const rain = schemes?.find((s) => s.kind === 'surge') || null;
@@ -246,12 +247,12 @@ export default function RiderPayPanel({
       <div className="rp-head">
         <div>
           <h2>Rider incentives &amp; payouts</h2>
-          <p>Bonuses riders see on their screen, and what each rider is owed this week.</p>
+          <p>Bonuses riders see on their screen, daily pay to their UPI ID, and the COD cash they hand in.</p>
         </div>
         <div className="rp-tabs" role="tablist">
-          {(['schemes', 'payouts'] as const).map((k) => (
+          {(['schemes', 'daily', 'payouts'] as const).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} data-on={tab === k ? '1' : '0'} onClick={() => setTab(k)}>
-              {k === 'schemes' ? 'Incentives' : 'Weekly payouts'}
+              {k === 'schemes' ? 'Incentives' : k === 'daily' ? 'Daily pay' : 'Weekly statements'}
             </button>
           ))}
         </div>
@@ -431,6 +432,8 @@ export default function RiderPayPanel({
         </>
       )}
 
+      {tab === 'daily' && <DailyPayPanel adminHeaders={adminHeaders} showToast={showToast} />}
+
       {tab === 'payouts' && pay && (
         <>
           <div className="rp-week">
@@ -446,12 +449,12 @@ export default function RiderPayPanel({
             <div><div className="rp-k">Riders earned</div><div className="rp-v">{money(pay.totals.earned)}</div></div>
             <div><div className="rp-k">of which bonuses</div><div className="rp-v">{money(pay.totals.bonuses)}</div></div>
             <div><div className="rp-k">Paid</div><div className="rp-v">{money(pay.totals.paid)}</div></div>
-            <div className="due"><div className="rp-k">Still due</div><div className="rp-v">{money(pay.totals.due)}</div></div>
           </div>
+          <p className="rp-hint">A report of each week. Riders are paid from <b>Daily pay</b>, so &quot;Paid&quot; here counts money sent during this week.</p>
           <div className="rp-tablewrap">
             <table className="rp-table">
               <thead>
-                <tr><th>Rider</th><th>Deliveries</th><th>Delivery pay</th><th>Bonuses</th><th>Earned</th><th>Paid</th><th>Due</th><th>COD cash held</th><th /></tr>
+                <tr><th>Rider</th><th>Deliveries</th><th>Delivery pay</th><th>Bonuses</th><th>Earned</th><th>Paid</th><th>COD cash held</th></tr>
               </thead>
               <tbody>
                 {pay.rows.filter((r) => r.earned > 0 || r.paid > 0).map((r) => (
@@ -462,15 +465,11 @@ export default function RiderPayPanel({
                     <td>{money(r.bonuses)}</td>
                     <td><b>{money(r.earned)}</b></td>
                     <td>{money(r.paid)}{r.cashAdjusted > 0 && <div className="rp-sub">{money(r.cashAdjusted)} from cash</div>}</td>
-                    <td className={r.due > 0 ? 'rp-due' : ''}>{r.due > 0 ? money(r.due) : '✓ Paid'}</td>
                     <td>{money(r.cashInHand)}</td>
-                    <td>{r.due > 0 && (
-                      <button className="rp-btn small" onClick={() => setPayFor({ row: r, amount: String(r.due), cash: '0', method: 'upi', ref: '' })}>Pay</button>
-                    )}</td>
                   </tr>
                 ))}
                 {pay.rows.every((r) => r.earned === 0 && r.paid === 0) && (
-                  <tr><td colSpan={9} className="rp-sub">No deliveries this week.</td></tr>
+                  <tr><td colSpan={7} className="rp-sub">No deliveries this week.</td></tr>
                 )}
               </tbody>
             </table>

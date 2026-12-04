@@ -16,6 +16,7 @@ import {
   newClientRef, previewTotals, type PosApi, type PosDayStats, type PosMenu, type PosMenuItem,
 } from '../../lib/pos';
 import { printPosBill, type PosBill, type PosOutlet, type PrintWhat } from '../../lib/posPrint';
+import RiderCashDrawer from './RiderCashDrawer';
 
 const RED = '#d64545';
 const OUTLET_KEY = 'bt_pos_outlet';
@@ -41,6 +42,7 @@ type Line = { item: PosMenuItem; qty: number };
 export default function PosCounter({ api, showToast }: { api: PosApi; showToast: (m: string) => void }) {
   const [outlets, setOutlets] = useState<PosOutlet[] | null>(null);
   const [outletId, setOutletId] = useState<number | null>(null);
+  const [showRiderCash, setShowRiderCash] = useState(false);
   const [menu, setMenu] = useState<PosMenu | null>(null);
   const [stats, setStats] = useState<PosDayStats | null>(null);
   const [cfg, setCfg] = useState<Partial<InvoiceConfig> | null>(null);
@@ -224,6 +226,7 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
         )}
         <div style={{ flex: 1 }} />
         <button className="pos-ghost" onClick={() => outletId && loadMenu(outletId)} title="Reload menu and rates">↻ Menu</button>
+        <button className="pos-ghost" onClick={() => setShowRiderCash(true)} title="A rider hands over COD cash with the code from their app">🛵 Rider cash</button>
         <button className="pos-ghost" onClick={() => setShowBills(true)}>🧾 Today&apos;s bills</button>
       </div>
 
@@ -383,6 +386,10 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
           </button>
           <button className="pos-mbar-go" disabled={busy} onClick={() => checkout(mode)}>{busy ? 'Saving…' : `Print ${PRINT_LABEL[mode]}`}</button>
         </div>
+      )}
+
+      {showRiderCash && (
+        <RiderCashDrawer api={api} outletId={outletId} outletName={outlet?.name} onClose={() => setShowRiderCash(false)} showToast={showToast} />
       )}
 
       {showBills && outletId && (

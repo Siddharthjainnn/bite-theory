@@ -101,6 +101,14 @@ export function posApi(headers: Headers) {
     copyPrices: async (outletId: number, fromOutletId: number): Promise<OutletPriceRow[]> =>
       ok(await send('POST', `/outlets/${outletId}/prices/copy`, { fromOutletId }), 'Could not copy the rate list'),
 
+    /** Rider hands over COD cash at this counter: the code from the rider app. */
+    riderHandover: async (code: string): Promise<RiderHandover> =>
+      ok(await get(`/rider-pay/handover/${encodeURIComponent(code)}`), 'Code not found or expired'),
+    receiveRiderCash: async (code: string, amount: number, outletId: number | null) =>
+      ok<{ ok: true; amount: number; cashLeft: number }>(
+        await send('POST', `/rider-pay/handover/${encodeURIComponent(code)}/receive`, { amount, outletId }),
+        'Could not record the cash'),
+
     summary: async (from: string, to: string, outletId?: number | null): Promise<PosSummary> =>
       ok(await get(`/pos/reports/summary?${qs({ from, to, outletId })}`), 'Could not load the report'),
     /** CSV needs the auth headers, so fetch it and hand the browser a blob */
@@ -117,6 +125,10 @@ export function posApi(headers: Headers) {
   };
 }
 export type PosApi = ReturnType<typeof posApi>;
+
+export type RiderHandover = {
+  id: number; amount: number; createdAt: string; riderId: number; name: string; mobile: string; cashHeld: number;
+};
 
 /** Bill totals the till shows while typing — same rules as the server
  *  (pos.math.ts). The server's numbers are what get saved and printed. */
