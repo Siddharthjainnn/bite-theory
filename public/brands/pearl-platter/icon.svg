@@ -1,13 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Pearl Platter">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Pearl Platter">
   <defs>
-    <radialGradient id="p" cx="38%" cy="32%" r="70%">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".45" stop-color="#F3ECE6"/>
-      <stop offset="1" stop-color="#CDBFC9"/>
+    <radialGradient id="pearl" cx="36%" cy="30%" r="78%">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset=".5" stop-color="#EAF0F9"/>
+      <stop offset="1" stop-color="#94AED3"/>
     </radialGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#2A1B33"/>
-  <ellipse cx="32" cy="44" rx="22" ry="6" fill="none" stroke="#D4A24C" stroke-width="3"/>
-  <circle cx="32" cy="29" r="13" fill="url(#p)"/>
-  <circle cx="27" cy="24" r="3.2" fill="#fff" opacity=".9"/>
+  <rect width="120" height="120" rx="28" fill="#0B2545"/>
+  <path d="M24 80 A36 36 0 0 1 96 80" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+  <path d="M37 71 A24 24 0 0 1 50 53" fill="none" stroke="#9FBBE0" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M15 85 H105" stroke="#FFFFFF" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M27 93 Q60 100 93 93" fill="none" stroke="#9FBBE0" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M60 44 V40" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="60" cy="31" r="10" fill="url(#pearl)"/>
 </svg>

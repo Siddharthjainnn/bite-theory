@@ -62,22 +62,22 @@ const BRAND_LANDING: Partial<Record<string, LandingContent>> = {
     tagline1: 'Every craving,',
     tagline2: 'one platter.',
     heroSubtitle:
-      'Wood-fired style pizzas, creamy pastas, rich North Indian curries, continental plates, thick shakes, cakes and fresh bakes — cooked to order in Indore.',
-    heroBadge: 'ITALIAN · INDIAN · CONTINENTAL · BAKERY',
+      'Rich Indian curries, Italian pizzas and pastas, Mexican favourites, continental plates, thick shakes and smoothies. 100% pure veg, cooked fresh in Indore.',
+    heroBadge: '100% PURE VEG · INDIAN · ITALIAN · MEXICAN · CONTINENTAL',
     stat1Value: '', stat1Label: '',
     stat2Value: '', stat2Label: '',
     stat3Value: '', stat3Label: '',
     features: [
+      { icon: '🍛', title: 'Indian', subtitle: 'curries, paneer, breads' },
       { icon: '🍕', title: 'Italian', subtitle: 'pizzas, pastas, garlic breads' },
-      { icon: '🍛', title: 'Indian', subtitle: 'curries, biryanis, breads' },
-      { icon: '🍽️', title: 'Continental', subtitle: 'sizzlers, grills, platters' },
-      { icon: '🎂', title: 'Cakes & bakes', subtitle: 'fresh every day' },
+      { icon: '🌮', title: 'Mexican', subtitle: 'tacos, nachos, burritos' },
+      { icon: '🥤', title: 'Shakes & smoothies', subtitle: 'thick, fresh, chilled' },
     ],
     phone: '',
     hoursLine: '',
     mapEmbedUrl: '',
     ctaHeading: 'Hungry? Your platter is a tap away.',
-    ctaSubtitle: 'Hot food and fresh bakes delivered across Indore.',
+    ctaSubtitle: 'Pure veg, cooked fresh and delivered hot across Indore.',
   },
 };
 

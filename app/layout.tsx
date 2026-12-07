@@ -55,7 +55,9 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: b.name,
       title: b.seo.title,
       description: b.seo.description,
-      images: [{ url: b.ogImage, width: 512, height: 512, alt: b.name }],
+      images: [b.slug === 'bites-theory'
+        ? { url: b.ogImage, width: 512, height: 512, alt: b.name }
+        : { url: b.ogImage, width: 1200, height: 630, alt: b.name }],
       locale: 'en_IN',
     },
     twitter: {

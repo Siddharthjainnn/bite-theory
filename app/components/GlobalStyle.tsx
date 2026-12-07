@@ -33,9 +33,7 @@ a{text-decoration:none;color:inherit}
 }
 
 /* multi-brand: a brand with its own display font uses it for names and headings */
-html[data-brand="pearl-platter"] :is(h1,h2,h3,.bt-brand-name,.bt-page-title,.sf-area,.sf-menu-title,.sf-sec-title,.sf-dish-name,.da-brand,.sf-sec-h h2,.sf-sec-h h3){
-  font-family:var(--font-display);letter-spacing:0}
-html[data-brand="pearl-platter"] .bt-brand-name{font-size:17px}
+/* Pearl Platter heading + wordmark fonts live in StorefrontStyle (mounted on mobile and desktop) */
 
 /* stage = desktop backdrop + centered phone frame */
 .bt-stage{height:100vh;min-height:100vh;width:100%;background:

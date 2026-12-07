@@ -26,6 +26,16 @@ export const SF = {
 export default function StorefrontStyle() {
   return (
     <style>{`
+html[data-brand="pearl-platter"] :is(h1,h2,h3,.bt-page-title,.sf-area,.sf-menu-title,.sf-sec-title,.sf-sec-h h2,.sf-sec-h h3){
+  font-family:var(--font-display);font-weight:700;letter-spacing:0}
+/* the wordmark in the logo is spaced Montserrat capitals */
+html[data-brand="pearl-platter"] :is(.bt-brand-name,.da-brand){
+  font-family:'Montserrat',system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.16em;font-size:15px}
+/* Pearl Platter: pearl-blue where Bites Theory uses gold / cream / sage */
+html[data-brand="pearl-platter"] :is(.sf-when,.sf-cmp .ours span){color:#BFD3EE}
+html[data-brand="pearl-platter"] .sf-chips{background:#F5F8FC}
+html[data-brand="pearl-platter"] .sf-tag:not(.red){background:#E8F0FA}
+
 /* bottom nav: the floating Special button is gone, so no space is kept for it */
 .bt-footer .bt-nav{padding-right:6px}
 .bt-footer .bt-nav .bt-nav-i{flex:1}

@@ -95,7 +95,7 @@ export function forBrand(cfg: InvoiceConfig, brandId?: number | null): InvoiceCo
     ...cfg,
     brandName: b.name,
     tagline: b.tagline,
-    logoUrl: b.logo,                    // same app serves every brand's /public
+    logoUrl: b.printLogo || b.logo,     // same app serves every brand's /public
     accentColor: b.colors.green,
     websiteUrl: b.siteUrl + '/',
     instagramHandle: '', instagramUrl: '', showInstaQr: false,

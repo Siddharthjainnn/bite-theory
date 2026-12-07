@@ -85,8 +85,8 @@ export default function LaunchHero({ desktop = false }: { desktop?: boolean }) {
         <path d="M150 -10 L 210 390" stroke="rgba(255,255,255,0.045)" strokeWidth="5" strokeLinecap="round" />
         <path d="M-10 330 C 120 300, 220 340, 370 290" stroke="rgba(255,255,255,0.05)" strokeWidth="8" strokeLinecap="round" />
         <path d="M60 -10 L 30 390" stroke="rgba(255,255,255,0.035)" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="300" cy="88" r="46" fill="rgba(245,158,11,0.10)" />
-        <circle cx="300" cy="88" r="26" fill="rgba(245,158,11,0.16)" />
+        <circle cx="300" cy="88" r="46" style={{ fill: 'color-mix(in srgb, var(--c-orange,#F59E0B) 10%, transparent)' }} />
+        <circle cx="300" cy="88" r="26" style={{ fill: 'color-mix(in srgb, var(--c-orange,#F59E0B) 16%, transparent)' }} />
       </svg>
       <span className="sf-hero-ring" aria-hidden="true" />
       <svg className="sf-hero-pin" viewBox="0 0 34 44" aria-hidden="true">

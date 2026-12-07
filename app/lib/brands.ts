@@ -42,6 +42,8 @@ export interface BrandConfig {
   domains: string[];
   siteUrl: string;
   logo: string;          // header logo (public/ path or URL)
+  /** line-art logo for printed bills (thermal printers); falls back to logo */
+  printLogo?: string;
   icon: string;          // favicon / app icon
   ogImage: string;
   colors: BrandColors;
@@ -112,38 +114,40 @@ export const BRANDS: Record<BrandSlug, BrandConfig> = {
     short: 'PP',
     domains: ['pearlplatter.com', 'www.pearlplatter.com'],
     siteUrl: 'https://www.pearlplatter.com',
-    /* placeholder marks until the real logo is added (public/brands/pearl-platter/) */
     logo: '/brands/pearl-platter/logo.svg',
+    printLogo: '/brands/pearl-platter/logo-print.svg',
     icon: '/brands/pearl-platter/icon.svg',
     ogImage: '/brands/pearl-platter/og.png',
     colors: {
-      green: '#8C3B5E', greenDeep: '#6E2A47', dark: '#2A1B33', darkSoft: '#3A2746',
-      orange: '#D4A24C', orangeDeep: '#9A6D1E', ink: '#2A1B33', muted: '#76697C',
-      line: '#ECE4DD', bg: '#F8F4EF', greenSoft: '#F5E9EF', orangeSoft: '#FBF2E0',
-      night: '#160D1B', panel: '#33213F', panelHi: '#46304F',
-      action: '#8C3B5E', sfInk: '#22172A', sfMuted: '#6B6070', sfLine: '#EAE2DC', sfSoft: '#FAF6F2',
-      mint: '#EAD7E0', addBorder: '#E2C9D5', amberInk: '#7A5212',
+      /* Pearl Platter — midnight navy, sapphire and pearl white (logo: the cloche) */
+      green: '#1D4E89', greenDeep: '#143A68', dark: '#0B2545', darkSoft: '#16335C',
+      orange: '#5B8FD6', orangeDeep: '#1E4F95', ink: '#0B2545', muted: '#5A6B82',
+      line: '#E1E7EF', bg: '#F5F8FC', greenSoft: '#E8F0FA', orangeSoft: '#EAF2FD',
+      night: '#071A33', panel: '#10305A', panelHi: '#1A4071',
+      action: '#1D4E89', sfInk: '#0B1F3A', sfMuted: '#5A6B82', sfLine: '#E1E7EF', sfSoft: '#F5F8FC',
+      mint: '#DCE7F3', addBorder: '#BFD3EE', amberInk: '#1E4F95',
     },
-    displayFont: "'Playfair Display', Georgia, 'Times New Roman', serif",
-    fontHref: 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&display=swap',
+    displayFont: "'Cormorant Garamond', Georgia, 'Times New Roman', serif",
+    fontHref: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Montserrat:wght@500;600;700&display=swap',
     seo: {
-      title: `Pearl Platter — Italian, Indian, Continental, Shakes & Cakes Delivered in ${CITY}`,
+      title: `Pearl Platter — Pure Veg Indian, Italian, Mexican, Continental, Shakes & Smoothies in ${CITY}`,
       titleTemplate: '%s | Pearl Platter',
       description:
-        `Pizzas, pastas, North Indian curries, continental plates, thick shakes, cakes and fresh bakes — ` +
-        `cooked fresh and delivered hot across ${CITY}.`,
+        `100% pure veg cloud kitchen in ${CITY}: Indian curries, Italian pizzas and pastas, Mexican, ` +
+        `continental plates, thick shakes and smoothies — cooked fresh and delivered hot.`,
       keywords: [
-        `food delivery ${CITY}`, `pizza delivery ${CITY}`, `pasta ${CITY}`, `cake delivery ${CITY}`,
-        `bakery ${CITY}`, `shakes ${CITY}`, `continental food ${CITY}`, `north indian food ${CITY}`,
-        ...AREAS.map((a) => `food delivery ${a} ${CITY}`),
+        `pure veg food delivery ${CITY}`, `veg restaurant ${CITY}`, `pizza delivery ${CITY}`, `pasta ${CITY}`,
+        `mexican food ${CITY}`, `continental food ${CITY}`, `shakes ${CITY}`, `smoothies ${CITY}`,
+        `north indian food ${CITY}`,
+        ...AREAS.map((a) => `veg food delivery ${a} ${CITY}`),
       ],
-      cuisines: ['Italian', 'North Indian', 'Continental', 'Bakery', 'Desserts', 'Beverages'],
+      cuisines: ['North Indian', 'Italian', 'Mexican', 'Continental', 'Beverages', 'Vegetarian'],
       priceRange: '₹₹',
     },
-    searchHints: ['pizza', 'pasta', 'paneer butter masala', 'sizzlers', 'thick shakes', 'chocolate cake', 'garlic bread', 'brownies'],
-    footerLine: 'Pearl Platter · Cloud kitchen, Indore',
-    tagline: 'Italian · Indian · Continental · Shakes · Cakes',
-    features: { guidedIntro: false, thaliBuilder: false, tiffin: false, streak: false, pureVeg: false },
+    searchHints: ['paneer tikka', 'pizza', 'pasta', 'nachos', 'tacos', 'sizzlers', 'thick shakes', 'smoothies'],
+    footerLine: 'Pearl Platter · 100% pure veg cloud kitchen, Indore',
+    tagline: 'Indian · Italian · Mexican · Continental · Shakes & Smoothies',
+    features: { guidedIntro: false, thaliBuilder: false, tiffin: false, streak: false, pureVeg: true },
   },
 };
 
