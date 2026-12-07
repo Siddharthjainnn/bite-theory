@@ -73,6 +73,8 @@ export interface Product {
   slug: string;
   description: string;
   image: string;
+  /** short dish clip (Admin → Products → Product video) */
+  videoUrl?: string | null;
   price: number;
   offerPrice: number;
   calories: number;
@@ -120,6 +122,7 @@ function normalizeProduct(p: any): Product {
     slug: p.slug || '',
     description: p.description || '',
     image: p.image || '',
+    videoUrl: p.videoUrl || p.video_url || null,
     price: Number(p.price) || 0,
     offerPrice: Number(p.offerPrice ?? p.offer_price) || 0,
     calories: Number(p.calories) || 0,

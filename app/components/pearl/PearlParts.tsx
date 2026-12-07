@@ -6,6 +6,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Product, money, effectivePrice, hasOffer, imgUrl } from '../../lib/bite';
 import { useCart } from '../../providers/CartProvider';
+import { posterOf, videoSrc } from '../../lib/media';
 
 export function VegMark() {
   return (
@@ -30,6 +31,15 @@ export function Cloche({ size = 40, color = '#0B2545', opacity = 0.28 }: { size?
 /** The dish photo, or a quiet pearl placeholder (never a broken image). */
 export function DishPhoto({ p, iconSize = 40 }: { p: Product; iconSize?: number }) {
   const [failed, setFailed] = useState(false);
+  if (!p.image && p.videoUrl) {
+    const poster = posterOf(p.videoUrl, 480);
+    return poster ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className="pp-photo" src={poster} alt="" loading="lazy" />
+    ) : (
+      <video className="pp-photo" src={`${videoSrc(p.videoUrl, 480)}#t=0.5`} muted playsInline preload="metadata" aria-hidden="true" />
+    );
+  }
   if (p.image && !failed) {
     // eslint-disable-next-line @next/next/no-img-element
     return <img className="pp-photo" src={imgUrl(p.image)} alt="" loading="lazy" onError={() => setFailed(true)} />;
@@ -42,7 +52,17 @@ export function DishPhoto({ p, iconSize = 40 }: { p: Product; iconSize?: number 
 }
 
 export function hasPhoto(p: Product) {
-  return !!p.image;
+  return !!p.image || !!p.videoUrl;
+}
+
+/** small ▶ mark on a dish photo when the dish has a clip */
+export function VideoMark({ p }: { p: Product }) {
+  if (!p.videoUrl) return null;
+  return (
+    <span className="pp-has-video" aria-hidden="true">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="#fff"><path d="M7 4v16l13-8z" /></svg>
+    </span>
+  );
 }
 
 export function Price({ p }: { p: Product }) {
@@ -109,6 +129,7 @@ export function DishRow({ p }: { p: Product }) {
         {img && (
           <Link href={`/product/${p.id}`} className="pp-row-img" aria-label={`View ${p.name}`}>
             <DishPhoto p={p} iconSize={34} />
+            <VideoMark p={p} />
           </Link>
         )}
         <div className="pp-row-act">

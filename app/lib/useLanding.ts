@@ -62,22 +62,23 @@ const BRAND_LANDING: Partial<Record<string, LandingContent>> = {
     tagline1: 'Every craving,',
     tagline2: 'one platter.',
     heroSubtitle:
-      'Rich Indian curries, Italian pizzas and pastas, Mexican favourites, continental plates, thick shakes and smoothies. 100% pure veg, cooked fresh in Indore.',
-    heroBadge: '100% PURE VEG · INDIAN · ITALIAN · MEXICAN · CONTINENTAL',
+      'Rich Indian curries, Italian pizzas and pastas, Mexican favourites, continental plates, fresh cakes and bakes, thick shakes and smoothies. 100% pure veg, made fresh in Indore.',
+    heroBadge: '100% PURE VEG · INDIAN · ITALIAN · MEXICAN · BAKERY',
     stat1Value: '', stat1Label: '',
     stat2Value: '', stat2Label: '',
     stat3Value: '', stat3Label: '',
     features: [
       { icon: '🍛', title: 'Indian', subtitle: 'curries, paneer, breads' },
       { icon: '🍕', title: 'Italian', subtitle: 'pizzas, pastas, garlic breads' },
-      { icon: '🌮', title: 'Mexican', subtitle: 'tacos, nachos, burritos' },
+      { icon: '🌮', title: 'Mexican & Continental', subtitle: 'tacos, nachos, sizzlers' },
+      { icon: '🎂', title: 'Bakery', subtitle: 'cakes, brownies, fresh bakes' },
       { icon: '🥤', title: 'Shakes & smoothies', subtitle: 'thick, fresh, chilled' },
     ],
     phone: '',
     hoursLine: '',
     mapEmbedUrl: '',
     ctaHeading: 'Hungry? Your platter is a tap away.',
-    ctaSubtitle: 'Pure veg, cooked fresh and delivered hot across Indore.',
+    ctaSubtitle: 'Pure veg, made fresh and delivered across Indore.',
   },
 };
 

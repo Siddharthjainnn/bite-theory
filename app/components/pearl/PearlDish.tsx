@@ -5,11 +5,12 @@
  * dish, "more from this cuisine", and a sticky add-to-cart bar.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Category, Product, money, effectivePrice, fetchFavoriteIds, toggleFavorite } from '../../lib/bite';
+import { Category, Product, money, effectivePrice, fetchFavoriteIds, toggleFavorite, imgUrl } from '../../lib/bite';
+import { posterOf, prefersLessMotion, videoSrc } from '../../lib/media';
 import { useCart } from '../../providers/CartProvider';
 import PearlStyle from './PearlStyle';
 import { DishMeta, DishPhoto, DishRow, Price } from './PearlParts';
@@ -32,6 +33,12 @@ export default function PearlDish({
   const uid = userId ? Number(userId) : undefined;
   const [fav, setFav] = useState(false);
   const [favBusy, setFavBusy] = useState(false);
+  const heroVideo = useRef<HTMLVideoElement>(null);
+  /* the dish clip plays on its own unless the phone asks for less motion */
+  useEffect(() => {
+    const v = heroVideo.current;
+    if (v && !prefersLessMotion()) v.play().catch(() => {});
+  }, [product?.videoUrl]);
   const pid = product?.id;
 
   useEffect(() => {
@@ -99,7 +106,20 @@ export default function PearlDish({
       <PearlStyle />
       <main className="pp-app">
         <div className="pp-hero">
-          <DishPhoto p={p} iconSize={64} />
+          {p.videoUrl ? (
+            <video
+              ref={heroVideo}
+              src={videoSrc(p.videoUrl, 1080)}
+              poster={posterOf(p.videoUrl, 1080) || (p.image ? imgUrl(p.image) : undefined)}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              aria-label={`${p.name}, video`}
+            />
+          ) : (
+            <DishPhoto p={p} iconSize={64} />
+          )}
           <button type="button" className="pp-hero-btn" style={{ left: 16 }} onClick={back} aria-label="Back">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
           </button>

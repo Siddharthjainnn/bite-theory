@@ -16,7 +16,8 @@ import { useLaunch } from '../../lib/useLaunch';
 import { useBrand } from '../../providers/BrandProvider';
 import { useMenu } from '../MenuProvider';
 import NotificationBell from '../NotificationBell';
-import { DishAction, DishPhoto, DishRow, Price, VegMark } from './PearlParts';
+import { DishAction, DishPhoto, DishRow, Price, VegMark, VideoMark } from './PearlParts';
+import { ReelsRow } from './Reels';
 
 const TINTS = [
   { bg: '#F6E6D3', ink: '#8A4B14' },
@@ -172,6 +173,7 @@ export default function PearlHome({
     const rest = inStock.filter((p) => !sig.includes(p)).sort(byRating).slice(0, 5);
     return { signatures: sig, loved: rest };
   }, [live]);
+  const reels = useMemo(() => live.filter((p) => p.videoUrl && p.stockStatus !== 'out_of_stock').slice(0, 10), [live]);
 
   return (
     <div className="pp-root">
@@ -246,6 +248,8 @@ export default function PearlHome({
             </>
           )}
 
+          <ReelsRow products={reels} />
+
           {signatures.length > 0 && (
             <>
               <div className="pp-sec-h">
@@ -257,6 +261,7 @@ export default function PearlHome({
                   <article key={p.id} className="pp-card" role="listitem">
                     <Link href={`/product/${p.id}`} className="pp-card-img" aria-label={`View ${p.name}`}>
                       <DishPhoto p={p} iconSize={44} />
+                      <VideoMark p={p} />
                       {(p.specialTag || p.isTodaysSpecial) && <span className="pp-card-tag">{p.specialTag || 'Today’s special'}</span>}
                     </Link>
                     <div className="pp-card-b">

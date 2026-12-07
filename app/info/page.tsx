@@ -51,7 +51,7 @@ const PEARL_PLATTER: Tabs = {
     title: 'About Pearl Platter',
     body: (
       <>
-        <p>Pearl Platter is a 100% pure veg cloud kitchen in Indore cooking the food you crave most: rich Indian curries, Italian pizzas and pastas, Mexican favourites, continental plates, thick shakes and smoothies.</p>
+        <p>Pearl Platter is a 100% pure veg cloud kitchen in Indore cooking the food you crave most: rich Indian curries, Italian pizzas and pastas, Mexican favourites, continental plates, fresh cakes and bakes, thick shakes and smoothies.</p>
         <p>Every order is cooked fresh and delivered by our own riders. Pearl Platter is a sister brand of Bites Theory.</p>
       </>
     ),

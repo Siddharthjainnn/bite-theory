@@ -168,6 +168,41 @@ html[data-brand="pearl-platter"] .bt-app{background:${PP.bg};font-family:'Manrop
 .pp-cta{flex:1;height:52px;border-radius:16px;border:0;background:${PP.ink};color:#fff;font:800 15px 'Manrope',sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;text-decoration:none}
 .pp-cta:disabled{opacity:.5;cursor:default}
 
+/* reels: row on home */
+.pp-reel{position:relative;display:block;width:150px;height:266px;border-radius:20px;overflow:hidden;border:0;padding:0;cursor:pointer;background:#0B2545;box-shadow:0 12px 28px rgba(11,37,69,.16);text-align:left}
+.pp-reel-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pp-reel-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,37,69,0) 45%,rgba(11,37,69,.85) 100%)}
+.pp-reel-play{position:absolute;top:10px;right:10px;width:26px;height:26px;border-radius:13px;background:rgba(11,37,69,.55);display:grid;place-items:center;backdrop-filter:blur(4px)}
+.pp-reel-t{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-direction:column;gap:3px;color:#fff}
+.pp-reel-t .pp-serif{font-size:18px;font-weight:700;line-height:1.1}
+.pp-reel-t .pp-price{color:#fff;font-size:14px}
+.pp-reel-t .pp-price s{color:#BFD3EE}
+
+/* reels: full-screen viewer */
+.pp-rv{position:fixed;inset:0;z-index:1200;background:#000;display:flex;justify-content:center}
+.pp-rv-scroll{width:100%;max-width:480px;height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none}
+.pp-rv-scroll::-webkit-scrollbar{display:none}
+.pp-rv-slide{position:relative;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
+.pp-rv-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pp-rv-slide::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35) 0%,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 50%,rgba(0,0,0,.78) 100%);pointer-events:none}
+.pp-rv-info{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:0 20px 28px;color:#fff;font-family:'Manrope',sans-serif}
+.pp-rv-info .pp-meta small{color:#DCE7F3}
+.pp-rv-info .pp-veg rect{fill:#fff}
+.pp-rv-info h2{margin:8px 0 0;font-size:32px;font-weight:700;line-height:1.05}
+.pp-rv-info p{margin:8px 0 0;font-size:14px;line-height:1.5;color:#E6EDF6;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pp-rv-buy{margin-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pp-rv-buy .pp-price{color:#fff;font-size:20px}
+.pp-rv-buy .pp-price s{color:#BFD3EE}
+.pp-rv-link{height:38px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,255,255,.5);color:#fff;font-weight:800;font-size:13.5px;display:inline-flex;align-items:center;text-decoration:none}
+.pp-rv-x,.pp-rv-mute{position:absolute;z-index:3;width:44px;height:44px;border-radius:22px;border:0;background:rgba(0,0,0,.4);display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
+.pp-rv-x{top:16px;right:calc(50% - min(240px,50%) + 16px)}
+.pp-rv-mute{top:16px;left:16px}
+
+/* a small play mark on photos of dishes that have a clip */
+.pp-has-video{position:absolute;right:8px;bottom:8px;width:24px;height:24px;border-radius:12px;background:rgba(11,37,69,.6);display:grid;place-items:center;backdrop-filter:blur(4px)}
+.pp-row-img,.pp-card-img{position:relative}
+.pp-hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
 /* floating cart bar + bottom nav (shared shell) */
 html[data-brand="pearl-platter"] .bt-cartbar{background:${PP.sapphire};border-radius:20px;box-shadow:0 14px 30px rgba(29,78,137,.35);margin:0 14px 10px}
 html[data-brand="pearl-platter"] .bt-cartbar-c{color:#DCE7F3}

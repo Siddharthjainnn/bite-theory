@@ -130,23 +130,24 @@ export const BRANDS: Record<BrandSlug, BrandConfig> = {
     displayFont: "'Cormorant Garamond', Georgia, 'Times New Roman', serif",
     fontHref: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Montserrat:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap',
     seo: {
-      title: `Pearl Platter — Pure Veg Indian, Italian, Mexican, Continental, Shakes & Smoothies in ${CITY}`,
+      title: `Pearl Platter — Pure Veg Indian, Italian, Mexican, Continental, Bakery & Shakes in ${CITY}`,
       titleTemplate: '%s | Pearl Platter',
       description:
         `100% pure veg cloud kitchen in ${CITY}: Indian curries, Italian pizzas and pastas, Mexican, ` +
-        `continental plates, thick shakes and smoothies — cooked fresh and delivered hot.`,
+        `continental plates, fresh cakes and bakes, thick shakes and smoothies — made fresh and delivered.`,
       keywords: [
         `pure veg food delivery ${CITY}`, `veg restaurant ${CITY}`, `pizza delivery ${CITY}`, `pasta ${CITY}`,
-        `mexican food ${CITY}`, `continental food ${CITY}`, `shakes ${CITY}`, `smoothies ${CITY}`,
+        `mexican food ${CITY}`, `continental food ${CITY}`, `bakery ${CITY}`, `cake delivery ${CITY}`,
+        `shakes ${CITY}`, `smoothies ${CITY}`,
         `north indian food ${CITY}`,
         ...AREAS.map((a) => `veg food delivery ${a} ${CITY}`),
       ],
-      cuisines: ['North Indian', 'Italian', 'Mexican', 'Continental', 'Beverages', 'Vegetarian'],
+      cuisines: ['North Indian', 'Italian', 'Mexican', 'Continental', 'Bakery', 'Desserts', 'Beverages', 'Vegetarian'],
       priceRange: '₹₹',
     },
-    searchHints: ['paneer tikka', 'pizza', 'pasta', 'nachos', 'tacos', 'sizzlers', 'thick shakes', 'smoothies'],
+    searchHints: ['paneer tikka', 'pizza', 'pasta', 'cakes', 'nachos', 'brownies', 'thick shakes', 'smoothies'],
     footerLine: 'Pearl Platter · 100% pure veg cloud kitchen, Indore',
-    tagline: 'Indian · Italian · Mexican · Continental · Shakes & Smoothies',
+    tagline: 'Indian · Italian · Mexican · Continental · Bakery · Shakes',
     features: { guidedIntro: false, thaliBuilder: false, tiffin: false, streak: false, pureVeg: true },
   },
 };
