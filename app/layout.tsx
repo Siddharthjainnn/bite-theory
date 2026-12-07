@@ -35,7 +35,8 @@ export async function generateViewport(): Promise<Viewport> {
        covers Android/desktop. */
     maximumScale: 1,
     userScalable: false,
-    themeColor: b.colors.dark,
+    /* Pearl Platter's site is light: a white browser bar */
+    themeColor: b.slug === 'bites-theory' ? b.colors.dark : '#FFFFFF',
   };
 }
 

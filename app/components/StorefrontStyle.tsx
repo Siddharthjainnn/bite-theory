@@ -32,9 +32,54 @@ html[data-brand="pearl-platter"] :is(h1,h2,h3,.bt-page-title,.sf-area,.sf-menu-t
 html[data-brand="pearl-platter"] :is(.bt-brand-name,.da-brand){
   font-family:'Montserrat',system-ui,sans-serif;font-weight:600;text-transform:uppercase;letter-spacing:.16em;font-size:15px}
 /* Pearl Platter: pearl-blue where Bites Theory uses gold / cream / sage */
-html[data-brand="pearl-platter"] :is(.sf-when,.sf-cmp .ours span){color:#BFD3EE}
+html[data-brand="pearl-platter"] .sf-cmp .ours span{color:#BFD3EE}
 html[data-brand="pearl-platter"] .sf-chips{background:#F5F8FC}
 html[data-brand="pearl-platter"] .sf-tag:not(.red){background:#E8F0FA}
+
+/* ── Pearl Platter: light, luxury theme (white, hairlines, navy ink, sapphire accents) ── */
+html[data-brand="pearl-platter"] body{background:#F7F9FC}
+/* mobile header */
+html[data-brand="pearl-platter"] .bt-head{background:#FFFFFF;border-bottom:1px solid #E4E9F0;box-shadow:0 6px 24px rgba(11,37,69,.05)}
+html[data-brand="pearl-platter"] .bt-head::after{display:none}
+html[data-brand="pearl-platter"] :is(.bt-brand-name,.bt-page-title){color:#0B2545}
+html[data-brand="pearl-platter"] .bt-loc{color:#5A6B82}
+html[data-brand="pearl-platter"] .bt-icon-btn{background:#F1F5FA;color:#0B2545;border:1px solid #E4E9F0}
+html[data-brand="pearl-platter"] .bt-icon-btn:hover{background:#E8F0FA}
+html[data-brand="pearl-platter"] .bt-avatar-btn{background:linear-gradient(135deg,#1D4E89,#0B2545);box-shadow:0 3px 10px rgba(11,37,69,.18)}
+html[data-brand="pearl-platter"] .bt-head .bt-search{background:#F7F9FC;border:1px solid #DCE3EC;backdrop-filter:none}
+html[data-brand="pearl-platter"] .bt-head .bt-search-ph{color:#6B7A90}
+/* desktop header and cart */
+html[data-brand="pearl-platter"] .da-root{background:#F7F9FC}
+html[data-brand="pearl-platter"] .da-top{background:rgba(255,255,255,.96);color:#0B2545;border-bottom:1px solid #E4E9F0;backdrop-filter:blur(8px)}
+html[data-brand="pearl-platter"] .da-brand span{color:#5A6B82}
+html[data-brand="pearl-platter"] .da-search{background:#F7F9FC;border:1px solid #DCE3EC}
+html[data-brand="pearl-platter"] :is(.da-cart-h,.da-veg){background:#FFFFFF;color:#0B2545;border-bottom:1px solid #E4E9F0}
+/* launch hero: a white card with a soft pearl glow */
+html[data-brand="pearl-platter"] .sf-hero{background:radial-gradient(90% 120% at 100% 0%,#EAF1FA 0%,#FFFFFF 55%);color:#0B2545;
+  border:1px solid #E1E7EF;box-shadow:0 18px 40px rgba(11,37,69,.08)}
+html[data-brand="pearl-platter"] .sf-hero-map{opacity:.35}
+html[data-brand="pearl-platter"] .sf-badge{background:#EEF3FA;color:#1D4E89;border:1px solid #D5E1F1}
+html[data-brand="pearl-platter"] .sf-badge i{background:#1D4E89}
+html[data-brand="pearl-platter"] .sf-lead{color:#5A6B82}
+html[data-brand="pearl-platter"] .sf-area{color:#0B2545}
+html[data-brand="pearl-platter"] .sf-when{color:#1D4E89;font-weight:600;letter-spacing:.02em}
+html[data-brand="pearl-platter"] .sf-count div{background:#FFFFFF;border:1px solid #E1E7EF;box-shadow:0 2px 8px rgba(11,37,69,.04)}
+html[data-brand="pearl-platter"] .sf-count b{color:#0B2545}
+html[data-brand="pearl-platter"] .sf-count span{color:#5A6B82}
+html[data-brand="pearl-platter"] .sf-cta{background:#0B2545;color:#FFFFFF;letter-spacing:.02em}
+html[data-brand="pearl-platter"] .sf-done{background:#F5F8FC;border:1px solid #D5E1F1;color:#0B2545}
+html[data-brand="pearl-platter"] .sf-phone label{border:1px solid #DCE3EC}
+html[data-brand="pearl-platter"] .sf-err{color:#B42318}
+html[data-brand="pearl-platter"] :is(.sf-small,.sf-note,.sf-hero-in > p){color:#5A6B82}
+html[data-brand="pearl-platter"] .sf-chips{border-bottom:1px solid #EEF2F7}
+/* profile drawer */
+html[data-brand="pearl-platter"] .drawer-head{background:radial-gradient(90% 120% at 100% 0%,#EAF1FA 0%,#FFFFFF 60%);border-bottom:1px solid #E4E9F0}
+html[data-brand="pearl-platter"] :is(.drawer-head-title,.drawer-name){color:#0B2545}
+html[data-brand="pearl-platter"] .drawer-head-title{font-family:'Montserrat',system-ui,sans-serif;font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+html[data-brand="pearl-platter"] .drawer-mail{color:#5A6B82}
+html[data-brand="pearl-platter"] .drawer-x{background:#F1F5FA;color:#0B2545;border:1px solid #E4E9F0}
+html[data-brand="pearl-platter"] .drawer-ava{background:linear-gradient(135deg,#1D4E89,#0B2545)}
+html[data-brand="pearl-platter"] :is(.drawer-login-btn,.drawer-tier){background:#0B2545;color:#FFFFFF}
 
 /* bottom nav: the floating Special button is gone, so no space is kept for it */
 .bt-footer .bt-nav{padding-right:6px}
