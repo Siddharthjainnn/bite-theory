@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_BASE, Category, Product, effectivePrice } from './bite';
+import { withBrand } from './brands';
 
 export type PlatformKey = 'zomato' | 'swiggy' | 'toing';
 
@@ -72,10 +73,15 @@ export interface StorefrontState {
 let pending: Promise<StorefrontState> | null = null;
 function load(): Promise<StorefrontState> {
   if (!pending) {
-    pending = fetch(`${API_BASE}/settings`, { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : {}))
-      .then((s: { storefrontConfig?: Partial<StorefrontConfig>; freeDeliveryAbove?: unknown }) => ({
-        storefront: { ...FALLBACK_STOREFRONT, ...(s?.storefrontConfig || {}) },
+    /* the home-page settings are per brand (GET /brands/current); the free
+       delivery threshold is the store's, shared by both brands */
+    type S = { storefrontConfig?: Partial<StorefrontConfig>; freeDeliveryAbove?: unknown };
+    pending = Promise.all([
+      fetch(withBrand(`${API_BASE}/brands/current`), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch(`${API_BASE}/settings`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})),
+    ])
+      .then(([b, s]: [S, S]) => ({
+        storefront: { ...FALLBACK_STOREFRONT, ...(b?.storefrontConfig || s?.storefrontConfig || {}) },
         freeDeliveryAbove: Number(s?.freeDeliveryAbove) || 0,
         loaded: true,
       }))

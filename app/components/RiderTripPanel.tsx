@@ -16,9 +16,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { C, money } from '../lib/bite';
+import BrandBadge from './BrandBadge';
 
 export type TripStop = {
   seq: number; orderId: number; orderNumber: string; status: string;
+  /** multi-brand: which brand's bag this is */
+  brand?: string | null;
   customerName: string; customerMobile: string | null;
   address: string | null; landmark: string | null; instructions: string | null;
   lat: number | null; lng: number | null; cashToCollect: number; deliveredAt: string | null;
@@ -226,6 +229,7 @@ export default function RiderTripPanel({
               <div className="rtp-task-h">{phase === 3 ? 'Go to the customer' : 'At the customer'}</div>
               <div className="rtp-task-b">
                 <b>{nextStop.customerName}</b> · {nextStop.orderNumber}
+                {' '}<BrandBadge name={nextStop.brand} onlyOther />
                 {pos && nextStop.lat != null && nextStop.lng != null && phase === 3 && (
                   <span> · {Math.round(kmBetween(pos, { lat: nextStop.lat, lng: nextStop.lng }) * 10) / 10} km away</span>
                 )}
@@ -294,6 +298,7 @@ export default function RiderTripPanel({
                     <div className="rtp-line">
                       <b>{s.customerName}</b>
                       <span className="rtp-ord">{s.orderNumber}</span>
+                      <BrandBadge name={s.brand} onlyOther />
                       {!done && (s.cashToCollect > 0
                         ? <span className="rtp-chip rtp-chip-cash">Cash {money(s.cashToCollect)}</span>
                         : <span className="rtp-chip">Prepaid</span>)}

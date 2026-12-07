@@ -90,8 +90,8 @@ export default function LaunchHero({ desktop = false }: { desktop?: boolean }) {
       </svg>
       <span className="sf-hero-ring" aria-hidden="true" />
       <svg className="sf-hero-pin" viewBox="0 0 34 44" aria-hidden="true">
-        <path d="M17 1C8.2 1 1 8 1 16.6 1 28.4 17 43 17 43s16-14.6 16-26.4C33 8 25.8 1 17 1z" fill="#F59E0B" />
-        <circle cx="17" cy="16.5" r="6.5" fill="#0D3B2E" />
+        <path d="M17 1C8.2 1 1 8 1 16.6 1 28.4 17 43 17 43s16-14.6 16-26.4C33 8 25.8 1 17 1z" fill="var(--c-orange,#F59E0B)" />
+        <circle cx="17" cy="16.5" r="6.5" fill="var(--c-dark,#0D3B2E)" />
       </svg>
     </>
   );

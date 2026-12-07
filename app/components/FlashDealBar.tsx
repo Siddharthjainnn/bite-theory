@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_BASE, C } from '../lib/bite';
+import { withBrand } from '../lib/brands';
 
 export type FlashDeal = { id: number; title: string; discountPct: number; endsAt: string };
 
@@ -12,7 +13,7 @@ export function useFlashDeal(): FlashDeal | null {
   useEffect(() => {
     let alive = true;
     const load = () =>
-      fetch(`${API_BASE}/flash-deals/current`)
+      fetch(withBrand(`${API_BASE}/flash-deals/current`))
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => { if (alive) setDeal(d && d.id ? d : null); })
         .catch(() => {});

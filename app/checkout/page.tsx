@@ -40,6 +40,7 @@ const opensLabel = (ymd: string) =>
 import { openRazorpay } from '../lib/razorpay';
 import { useStoreSettings } from '../lib/useStoreSettings';
 import StoreClosedBanner from '../components/StoreClosedBanner';
+import { currentBrand } from '../lib/brands';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -287,7 +288,7 @@ export default function CheckoutPage() {
           amount: pay.amount,
           currency: pay.currency,
           orderId: pay.razorpayOrderId,
-          name: 'Bites Theory',
+          name: currentBrand().name,
           description: 'Order payment',
           prefill: {
             name: user?.name || undefined,

@@ -12,6 +12,7 @@ import { C, money, API_BASE, ApiOrder } from '../lib/bite';
 import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
 import RiderIncentives from '../components/RiderIncentives';
 import RiderWallet from '../components/RiderWallet';
+import BrandBadge, { brandIdOfName } from '../components/BrandBadge';
 import {
   askNotificationPermission, hasTracker, inRiderApp, nativeSend, openAppSettings,
   startNativeGps, startTracker, stopTracker, trackerStatus,
@@ -442,6 +443,8 @@ export default function RiderPage() {
     pickup?: { name: string; address: string | null; lat: number | null; lng: number | null } | null;
     /** a partner kitchen's parcel (collected there, not at our kitchen) */
     partner?: boolean;
+    /** multi-brand: which brand's bag (same kitchen) */
+    brand?: string | null;
   };
   const [offers, setOffers] = useState<Offer[]>([]);
   const [offerMsg, setOfferMsg] = useState('');
@@ -744,7 +747,10 @@ export default function RiderPage() {
       {sortedMine.map((o) => (
         <div key={o.id} style={card}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <b style={{ fontSize: 14 }}>{o.orderNumber}</b>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <b style={{ fontSize: 14 }}>{o.orderNumber}</b>
+              <BrandBadge brandId={(o as any).brandId} onlyOther />
+            </span>
             {/* Bug #61 — the rider was shown the ORDER VALUE even on prepaid /
                 free-delivery orders, which read like money to collect. Show
                 only what actually changes hands at the door. */}
@@ -1004,6 +1010,11 @@ export default function RiderPage() {
                 textAlign: 'center', margin: '2px auto 4px', width: 'fit-content', background: C.orangeSoft,
                 color: C.orangeDeep, fontWeight: 900, fontSize: 12.5, padding: '4px 10px', borderRadius: 99,
               }}>On your route · {offer.extraKm ? `+${offer.extraKm} km` : 'no extra km'} · same pickup</div>
+            )}
+            {offer.brand && brandIdOfName(offer.brand) > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', margin: '2px 0' }}>
+                <BrandBadge name={offer.brand} size="md" />
+              </div>
             )}
             <div id="offer-title" style={{ fontWeight: 800, fontSize: 20, textAlign: 'center', margin: '4px 0 0' }}>
               {offer.addon ? 'Add-on order' : 'New order'} {offer.orderNumber}

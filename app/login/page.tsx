@@ -10,6 +10,7 @@ import { Suspense } from 'react';
 import { C } from '../lib/bite';
 import { useLanding } from '../lib/useLanding';
 import GlobalStyle from '../components/GlobalStyle';
+import { useBrand } from '../providers/BrandProvider';
 
 function LoginInner() {
   const { data: session, status } = useSession();
@@ -17,7 +18,8 @@ function LoginInner() {
   const params = useSearchParams();
   const callbackUrl = params.get('callbackUrl') || '/';
   const { content } = useLanding();
-  const brandName = content.brandName || 'Bites Theory';
+  const brandCfg = useBrand();
+  const brandName = content.brandName || brandCfg.name;
 
   // already logged in → leave the login page
   useEffect(() => {
@@ -191,7 +193,7 @@ function GoogleG() {
         d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3.1 0 5.9 1.2 8 3.1l5.7-5.7C34.5 5.1 29.5 3 24 3 16 3 9.1 7.6 6.3 14.7z"
       />
       <path
-        fill="#4CAF50"
+        fill="var(--c-green,#4CAF50)"
         d="M24 45c5.2 0 9.9-2 13.5-5.2l-6.2-5.3C29.2 35.7 26.7 36.5 24 36.5c-5.3 0-9.7-3.6-11.3-8.5l-6.5 5C9.2 40.3 16 45 24 45z"
       />
       <path

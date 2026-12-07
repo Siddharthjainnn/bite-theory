@@ -18,7 +18,7 @@ export const GOALS: Goal[] = [
     emoji: '🥗',
     title: 'Healthy / High Protein',
     sub: 'Diet bowls, protein meals',
-    accent: '#4CAF50',
+    accent: 'var(--c-green,#4CAF50)',
     match: (c) => /health|protein|salad|bowl|diet/i.test(c.name),
   },
   {
@@ -26,7 +26,7 @@ export const GOALS: Goal[] = [
     emoji: '🍛',
     title: 'Indian Food',
     sub: 'Thali, rajma chawal, sabzi',
-    accent: '#F59E0B',
+    accent: 'var(--c-orange,#F59E0B)',
     match: (c) => /thali|indian|combo|meal|rice|dal|sabzi/i.test(c.name),
   },
   {

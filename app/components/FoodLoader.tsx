@@ -118,17 +118,17 @@ export default function FoodLoader({
         .fl-steam.s2 { margin-left: 0px;  animation-delay: 0.7s; }
         .fl-steam.s3 { margin-left: 16px; animation-delay: 1.4s; }
         .fl-caption {
-          font-size: 14px; font-weight: 700; color: #0d3b2e;
+          font-size: 14px; font-weight: 700; color: var(--c-dark,#0D3B2E);
           animation: flFadeUp 0.4s ease;
         }
         .fl-dots { display: flex; gap: 5px; }
         .fl-dots i {
           width: 6px; height: 6px; border-radius: 50%;
-          background: #f59e0b; display: inline-block;
+          background: var(--c-orange,#F59E0B); display: inline-block;
           animation: flDot 1.2s ease-in-out infinite;
         }
-        .fl-dots i:nth-child(2) { animation-delay: 0.2s; background: #4caf50; }
-        .fl-dots i:nth-child(3) { animation-delay: 0.4s; background: #f59e0b; }
+        .fl-dots i:nth-child(2) { animation-delay: 0.2s; background: var(--c-green,#4CAF50); }
+        .fl-dots i:nth-child(3) { animation-delay: 0.4s; background: var(--c-orange,#F59E0B); }
 
         @keyframes flBounce {
           0%, 100% { transform: translateX(-50%) translateY(0) rotate(-6deg); }

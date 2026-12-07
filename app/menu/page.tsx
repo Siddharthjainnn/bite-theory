@@ -100,7 +100,7 @@ function MenuInner() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search the full menu…"
-            style={{ flex: 1, border: 'none', outline: 'none', padding: '11px 2px', fontSize: 14, color: '#0D3B2E', background: 'none' }}
+            style={{ flex: 1, border: 'none', outline: 'none', padding: '11px 2px', fontSize: 14, color: 'var(--c-dark,#0D3B2E)', background: 'none' }}
           />
           {q && (
             <button onClick={() => setQ('')} style={{ background: 'none', border: 'none', color: '#9fb0a8', cursor: 'pointer' }}>✕</button>

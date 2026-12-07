@@ -29,13 +29,13 @@ export default function StoreClosedBanner({ status }: { status: StoreStatus }) {
       </div>
       <style>{`
 .bt-closed{position:relative;overflow:hidden;margin:10px 0 4px;border-radius:16px;
-  background:#0D3B2E;color:#fff;padding:14px 16px 14px 14px;
+  background:var(--c-dark,#0D3B2E);color:#fff;padding:14px 16px 14px 14px;
   box-shadow:0 8px 24px rgba(13,59,46,.25)}
 .bt-closed-shutter{position:absolute;inset:0;opacity:.14;pointer-events:none;
   background:repeating-linear-gradient(180deg,#fff 0 3px,transparent 3px 12px)}
 .bt-closed-row{position:relative;display:flex;align-items:flex-start;gap:12px}
 .bt-closed-dot{flex:none;width:10px;height:10px;margin-top:5px;border-radius:50%;
-  background:#F59E0B;box-shadow:0 0 0 0 rgba(245,158,11,.5);animation:btPulse 1.8s infinite}
+  background:var(--c-orange,#F59E0B);box-shadow:0 0 0 0 rgba(245,158,11,.5);animation:btPulse 1.8s infinite}
 .bt-closed-title{font-weight:800;font-size:14px;letter-spacing:.2px}
 .bt-closed-msg{font-size:13px;color:#cfe3da;margin-top:3px;line-height:1.45}
 @keyframes btPulse{0%{box-shadow:0 0 0 0 rgba(245,158,11,.45)}

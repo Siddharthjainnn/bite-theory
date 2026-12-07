@@ -137,9 +137,9 @@ export type TripsApi = {
 };
 
 export const RIDER_STATE_TONE: Record<RiderStatus['state'], { bg: string; fg: string }> = {
-  at_kitchen: { bg: '#e8f5e9', fg: '#2e7d32' },
-  returning: { bg: '#fef3e2', fg: '#b76e00' },
-  assigned: { bg: '#eef2ef', fg: '#0D3B2E' },
+  at_kitchen: { bg: '#e8f5e9', fg: 'var(--c-green-deep,#2e7d32)' },
+  returning: { bg: '#fef3e2', fg: 'var(--c-orange-deep,#b76e00)' },
+  assigned: { bg: '#eef2ef', fg: 'var(--c-dark,#0D3B2E)' },
   on_trip: { bg: '#e3eefc', fg: '#1d4f91' },
   offline: { bg: '#f1f1f1', fg: '#6b7d74' },
 };

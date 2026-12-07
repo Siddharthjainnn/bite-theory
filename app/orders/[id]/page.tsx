@@ -19,6 +19,7 @@ import {
 } from '../../lib/bite';
 import { customerInvoice, printHtml, InvoiceOrder } from '../../lib/invoice';
 import { loadGoogleMaps, MAPS_KEY } from '../../lib/maps';
+import { currentBrand } from '../../lib/brands';
 
 const POLL_MS = 10000;
 
@@ -66,6 +67,7 @@ export default function OrderTrackPage() {
       deliveryAddress: order.deliveryAddress,
       paymentMethod: (order as any).paymentMethod,
       status: order.status,
+      brandId: (order as any).brandId ?? null,
     };
     printHtml(customerInvoice(inv, invoiceCfg));
   }
@@ -239,7 +241,7 @@ export default function OrderTrackPage() {
       if (store) {
         if (!storeMarker.current) {
           storeMarker.current = new g.maps.Marker({
-            map, position: store, title: 'Bites Theory kitchen',
+            map, position: store, title: `${currentBrand().name} kitchen`,
             label: { text: '🍳', fontSize: '22px' } as any,
           });
         } else storeMarker.current.setPosition(store);
@@ -340,11 +342,11 @@ export default function OrderTrackPage() {
               routePath.current = path as google.maps.LatLng[]; // remember for deviation checks
               if (!routeLine.current) {
                 routeLine.current = new g.maps.Polyline({
-                  map, path, strokeColor: '#2e7d32', strokeOpacity: 0.9, strokeWeight: 5,
+                  map, path, strokeColor: 'var(--c-green-deep,#2e7d32)', strokeOpacity: 0.9, strokeWeight: 5,
                 });
               } else {
                 routeLine.current.setPath(path);
-                routeLine.current.setOptions({ strokeColor: '#2e7d32', strokeOpacity: 0.9, strokeWeight: 5 });
+                routeLine.current.setOptions({ strokeColor: 'var(--c-green-deep,#2e7d32)', strokeOpacity: 0.9, strokeWeight: 5 });
               }
             },
           );
@@ -558,7 +560,7 @@ export default function OrderTrackPage() {
                       fontSize: 13.5, cursor: 'pointer', marginBottom: 10, textAlign: 'left',
                     }}
                   >
-                    💳 Instant refund to my Bites Theory wallet
+                    💳 Instant refund to my wallet
                     <div style={{ fontWeight: 600, fontSize: 11.5, color: C.muted, marginTop: 3 }}>
                       Credited immediately — spend it on your next order
                     </div>

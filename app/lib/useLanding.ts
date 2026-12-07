@@ -8,6 +8,7 @@
 
 import { useEffect, useState } from 'react';
 import { API_BASE } from './bite';
+import { useBrand } from '../providers/BrandProvider';
 
 export interface LandingFeature { icon: string; title: string; subtitle: string }
 export interface LandingContent {
@@ -52,8 +53,38 @@ const DEFAULT_LANDING: LandingContent = {
   ctaSubtitle: 'Fresh, hot and homestyle — delivered to your door in Indore.',
 };
 
+/* Pearl Platter (and any later brand): its own words; no numbers until real ones exist. */
+const BRAND_LANDING: Partial<Record<string, LandingContent>> = {
+  'pearl-platter': {
+    logoUrl: '',
+    brandName: 'Pearl Platter',
+    city: 'Indore',
+    tagline1: 'Every craving,',
+    tagline2: 'one platter.',
+    heroSubtitle:
+      'Wood-fired style pizzas, creamy pastas, rich North Indian curries, continental plates, thick shakes, cakes and fresh bakes — cooked to order in Indore.',
+    heroBadge: 'ITALIAN · INDIAN · CONTINENTAL · BAKERY',
+    stat1Value: '', stat1Label: '',
+    stat2Value: '', stat2Label: '',
+    stat3Value: '', stat3Label: '',
+    features: [
+      { icon: '🍕', title: 'Italian', subtitle: 'pizzas, pastas, garlic breads' },
+      { icon: '🍛', title: 'Indian', subtitle: 'curries, biryanis, breads' },
+      { icon: '🍽️', title: 'Continental', subtitle: 'sizzlers, grills, platters' },
+      { icon: '🎂', title: 'Cakes & bakes', subtitle: 'fresh every day' },
+    ],
+    phone: '',
+    hoursLine: '',
+    mapEmbedUrl: '',
+    ctaHeading: 'Hungry? Your platter is a tap away.',
+    ctaSubtitle: 'Hot food and fresh bakes delivered across Indore.',
+  },
+};
+
 export function useLanding() {
-  const [content, setContent] = useState<LandingContent>(DEFAULT_LANDING);
+  const brand = useBrand().slug;
+  const own = BRAND_LANDING[brand];
+  const [content, setContent] = useState<LandingContent>(own || DEFAULT_LANDING);
   const [location, setLocation] = useState<StoreLocation>({
     storeAddress: null, storeLat: null, storeLng: null, deliveryRadiusKm: 8,
   });
@@ -67,7 +98,8 @@ export function useLanding() {
         if (!alive) return;
         if (res.ok) {
           const s = await res.json();
-          if (s.landingContent) {
+          /* the admin's landing content is Bites Theory's */
+          if (s.landingContent && !own) {
             setContent({ ...DEFAULT_LANDING, ...s.landingContent });
           }
           setLocation({

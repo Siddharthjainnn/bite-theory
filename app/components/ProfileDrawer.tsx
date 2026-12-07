@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut, signIn } from 'next-auth/react';
 import { C, money, fetchMyReferrals, claimReferral, type ReferralRow } from '../lib/bite';
+import { useBrand } from '../providers/BrandProvider';
 
 /**
  * Left/side profile drawer. Every row now DOES something:
@@ -21,7 +22,7 @@ const ITEMS: Item[] = [
   { ic: '🧾', label: 'Order History', href: '/orders' },
   { ic: '🎟️', label: 'My Coupons', href: '/coupons' },
   { ic: '🎁', label: 'Refer & Earn', refer: true },
-  { ic: 'ℹ️', label: 'About Bites Theory', href: '/info?tab=about' },
+  { ic: 'ℹ️', label: 'About us', href: '/info?tab=about' },
   { ic: '🛟', label: 'Help & FAQ', href: '/help' },
   { ic: '📄', label: 'Terms & Privacy', href: '/info?tab=terms' },
   { ic: '📍', label: 'Saved Addresses', href: '/account/addresses' },
@@ -45,6 +46,7 @@ export default function ProfileDrawer({
 }) {
   const { data: session, status } = useSession();
   const router = useRouter();
+  const brand = useBrand();
   const user = session?.user as any;
   const loggedIn = status === 'authenticated';
   const tier = (user?.loyaltyLevel || 'bronze').toString().toUpperCase();
@@ -122,7 +124,7 @@ export default function ProfileDrawer({
                 <span className="drawer-ava">{initials(user?.name || user?.email)}</span>
               )}
               <div>
-                <div className="drawer-name">{user?.name || 'Bites Theory User'}</div>
+                <div className="drawer-name">{user?.name || `${brand.name} guest`}</div>
                 <div className="drawer-mail">{user?.email}</div>
                 <span className="drawer-tier">🏅 {tier} MEMBER</span>
               </div>

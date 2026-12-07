@@ -203,7 +203,7 @@ export default function NotificationBell() {
           align-items: center;
           justify-content: center;
           padding: 0 4px;
-          border: 2px solid #0d3b2e;
+          border: 2px solid var(--c-dark,#0D3B2E);
           box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.4);
           animation: nbPulse 1.8s ease-in-out infinite;
         }
@@ -286,7 +286,7 @@ export default function NotificationBell() {
           gap: 8px;
           font-weight: 800;
           font-size: 16px;
-          color: #0d3b2e;
+          color: var(--c-dark,#0D3B2E);
           letter-spacing: -0.01em;
         }
         .nb-count {
@@ -359,7 +359,7 @@ export default function NotificationBell() {
           gap: 7px;
           font-weight: 700;
           font-size: 13.5px;
-          color: #0d3b2e;
+          color: var(--c-dark,#0D3B2E);
           line-height: 1.3;
         }
         .nb-dot {
@@ -396,7 +396,7 @@ export default function NotificationBell() {
           margin-top: 12px;
           font-weight: 800;
           font-size: 15px;
-          color: #0d3b2e;
+          color: var(--c-dark,#0D3B2E);
         }
         .nb-empty-sub {
           margin-top: 6px;
@@ -492,7 +492,7 @@ function statusMeta(title: string): {
     return { icon: '❌', color: '#b42318', tint: '#fdecea' };
   if (t.includes('refund'))
     return { icon: '💸', color: '#5b21b6', tint: '#f0eafb' };
-  return { icon: '🔔', color: '#0d3b2e', tint: '#eef3ef' };
+  return { icon: '🔔', color: 'var(--c-dark,#0D3B2E)', tint: '#eef3ef' };
 }
 
 /* Relative "time ago" for freshness, with an absolute fallback for older ones. */

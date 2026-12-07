@@ -16,15 +16,15 @@ const UPDATED = '3 December 2026';
 const EMAIL = 'support@bitestheory.com';
 
 const ul: React.CSSProperties = { listStyle: 'disc', paddingLeft: 22, margin: '0 0 12px' };
-const h2: React.CSSProperties = { fontSize: 17, margin: '26px 0 8px', color: '#0D3B2E' };
+const h2: React.CSSProperties = { fontSize: 17, margin: '26px 0 8px', color: 'var(--c-dark,#0D3B2E)' };
 
 export default function RiderPrivacyPage() {
   return (
     /* the site's body is dark green (globals.css); this page needs its own white sheet */
     <div style={{ background: '#fff', minHeight: '100vh', colorScheme: 'light' }}>
     <main style={{ maxWidth: 720, margin: '0 auto', padding: '28px 18px 48px', fontFamily: 'system-ui, -apple-system, Roboto, sans-serif', color: '#1c2b25', lineHeight: 1.65, fontSize: 15 }}>
-      <a href="/rider" style={{ color: '#2e7d32', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>← Back to rider app</a>
-      <h1 style={{ fontSize: 24, margin: '14px 0 4px', color: '#0D3B2E' }}>Bites Theory Rider: Privacy Policy</h1>
+      <a href="/rider" style={{ color: 'var(--c-green-deep,#2e7d32)', fontWeight: 700, textDecoration: 'none', fontSize: 14 }}>← Back to rider app</a>
+      <h1 style={{ fontSize: 24, margin: '14px 0 4px', color: 'var(--c-dark,#0D3B2E)' }}>Bites Theory Rider: Privacy Policy</h1>
       <div style={{ color: '#5f6f68', fontSize: 13 }}>Last updated {UPDATED}</div>
 
       <p>

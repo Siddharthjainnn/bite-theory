@@ -58,7 +58,7 @@ export function openRazorpay(opts: {
       name: opts.name,
       description: opts.description || 'Order payment',
       prefill: opts.prefill || {},
-      theme: { color: opts.themeColor || '#0D3B2E' },
+      theme: { color: opts.themeColor || 'var(--c-dark,#0D3B2E)' },
       handler: (res: RazorpayResult) => resolve(res),
       modal: {
         ondismiss: () => reject(new Error('Payment cancelled')),

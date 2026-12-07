@@ -15,10 +15,13 @@
 import { useEffect, useState } from 'react';
 import { C, money } from '../lib/bite';
 import { localityOf } from '../lib/dispatch';
+import BrandBadge from './BrandBadge';
 
 export type PopupOrder = {
   id: number;
   orderNumber: string;
+  /* multi-brand: which brand's bag to pack */
+  brandId?: number | null;
   total: number;
   placedAt: string;
   customerName?: string | null;
@@ -104,7 +107,7 @@ export function NewOrderPopup({
         <span className="nop-dot" data-ring={ringing ? '1' : '0'} />
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="nop-eyebrow">New {pickupAt ? 'takeaway' : 'order'}{waiting > 0 ? ` · ${waiting} more waiting` : ''}</div>
-          <div className="nop-title">{order.orderNumber} <span className="nop-ago">{ago(order.placedAt)}</span></div>
+          <div className="nop-title">{order.orderNumber} <BrandBadge brandId={order.brandId} /> <span className="nop-ago">{ago(order.placedAt)}</span></div>
         </div>
         <div className="nop-total">{money(order.total)}</div>
         <button className="nop-x" onClick={() => setMini(true)} aria-label="Minimise">–</button>

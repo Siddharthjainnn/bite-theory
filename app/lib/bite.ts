@@ -2,6 +2,7 @@
  * Bites Theory — shared library
  * Types, theme tokens, API helpers, and small utilities used by every page.
  */
+import { withBrand } from './brands';
 
 /* ───────────── config ───────────── */
 export const API_BASE =
@@ -10,19 +11,23 @@ export const AVATAR_FULL = `${API_BASE}/uploads/theory-bhaiya-avatar.png`;
 export const AVATAR_FACE = `${API_BASE}/uploads/theory-bhaiya-face.png`;
 
 /* ───────────── theme ───────────── */
+/* Multi-brand: every colour is a CSS variable set on <html> per brand
+   (app/lib/brands.ts). The fallback is Bites Theory's colour, so a page
+   rendered without the variables still looks right. Use these wherever CSS
+   is accepted; canvas code needs real hex values (see brands.ts). */
 export const C = {
-  green: '#4CAF50',
-  greenDeep: '#2e7d32',
-  dark: '#0D3B2E',
-  darkSoft: '#13503c',
-  orange: '#F59E0B',
-  orangeDeep: '#b76e00',
-  ink: '#0D3B2E',
-  muted: '#6b7d74',
-  line: '#e4ebe6',
-  bg: '#f4f6f3',
-  greenSoft: '#e8f5e9',
-  orangeSoft: '#fef3e2',
+  green: 'var(--c-green, #4CAF50)',
+  greenDeep: 'var(--c-green-deep, #2e7d32)',
+  dark: 'var(--c-dark, #0D3B2E)',
+  darkSoft: 'var(--c-dark-soft, #13503c)',
+  orange: 'var(--c-orange, #F59E0B)',
+  orangeDeep: 'var(--c-orange-deep, #b76e00)',
+  ink: 'var(--c-ink, #0D3B2E)',
+  muted: 'var(--c-muted, #6b7d74)',
+  line: 'var(--c-line, #e4ebe6)',
+  bg: 'var(--c-bg, #f4f6f3)',
+  greenSoft: 'var(--c-green-soft, #e8f5e9)',
+  orangeSoft: 'var(--c-orange-soft, #fef3e2)',
 };
 
 /* ───────────── utils ───────────── */
@@ -158,8 +163,8 @@ export async function fetchCatalog(): Promise<{
   categories: Category[];
 }> {
   const [pRes, cRes] = await Promise.all([
-    fetch(`${API_BASE}/products`),
-    fetch(`${API_BASE}/categories`),
+    fetch(withBrand(`${API_BASE}/products`)),
+    fetch(withBrand(`${API_BASE}/categories`)),
   ]);
   if (!pRes.ok || !cRes.ok) throw new Error('load failed');
   const pRows = await pRes.json();
@@ -369,7 +374,7 @@ export async function createAddress(a: Partial<SavedAddress>): Promise<SavedAddr
 }
 export async function validateCoupon(code: string, subtotal: number, userId?: number):
   Promise<{ valid: boolean; discount: number; message: string; couponId: number | null }> {
-  const res = await fetch(`${API_BASE}/coupons/validate`, {
+  const res = await fetch(withBrand(`${API_BASE}/coupons/validate`), {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ code, subtotal, userId }),
   });
@@ -469,7 +474,7 @@ export interface Banner {
 }
 export async function fetchBanners(): Promise<Banner[]> {
   try {
-    const res = await fetch(`${API_BASE}/banners`, { cache: 'no-store' });
+    const res = await fetch(withBrand(`${API_BASE}/banners`), { cache: 'no-store' });
     if (!res.ok) return [];
     const rows = await res.json();
     return (rows as any[])
@@ -663,7 +668,7 @@ export const DEFAULT_INVOICE_CONFIG: InvoiceConfig = {
 
 /** "Notify me on opening day". Signed in → the profile mobile is used when no phone is given. */
 export async function subscribeLaunch(phone?: string): Promise<{ ok: true; phone: string; already: boolean }> {
-  const res = await fetch(`${API_BASE}/storefront/launch/notify`, {
+  const res = await fetch(withBrand(`${API_BASE}/storefront/launch/notify`), {
     method: 'POST',
     headers: await authHeaders(),
     body: JSON.stringify(phone ? { phone } : {}),
@@ -707,7 +712,7 @@ export interface LiveOffer {
 /** Offers live right now. Sends the user token so `usedByYou` is accurate. */
 export async function fetchOffers(): Promise<LiveOffer[]> {
   try {
-    const res = await fetch(`${API_BASE}/offers`, {
+    const res = await fetch(withBrand(`${API_BASE}/offers`), {
       cache: 'no-store', headers: await authHeaders(),
     });
     if (!res.ok) return [];

@@ -23,7 +23,7 @@ import {
 import FoodImage from './FoodImage';
 
 const WHEEL_COLORS = [
-  '#4CAF50', '#F59E0B', '#2e7d32', '#EF6C33',
+  'var(--c-green,#4CAF50)', 'var(--c-orange,#F59E0B)', 'var(--c-green-deep,#2e7d32)', '#EF6C33',
   '#66BB6A', '#F7A73A', '#3B8C3F', '#FB8C4E',
 ];
 

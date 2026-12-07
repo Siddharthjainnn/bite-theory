@@ -17,6 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { C, API_BASE, money, catEmoji } from '../lib/bite';
+import { withBrand } from '../lib/brands';
 
 /* ── API types (shape of GET /thali-templates) ── */
 export interface ThaliOptionT {
@@ -72,7 +73,7 @@ export default function ThaliBuilder({
   const [serverErr, setServerErr] = useState('');
 
   useEffect(() => {
-    fetch(`${API_BASE}/thali-templates`)
+    fetch(withBrand(`${API_BASE}/thali-templates`))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => setTemplates(Array.isArray(d) ? d : []))
       .catch(() => setFailed(true));

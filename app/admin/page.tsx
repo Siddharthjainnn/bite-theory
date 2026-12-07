@@ -23,6 +23,7 @@ import MerchantsPanel from '../components/MerchantsPanel';
 import CouponBlastPanel from '../components/CouponBlastPanel';
 import LiveOrderBoard from '../components/LiveOrderBoard';
 import InvoiceLayoutPanel from '../components/InvoiceLayoutPanel';
+import BrandsPanel from '../components/BrandsPanel';
 import ThaliAdminPanel from '../components/ThaliAdminPanel';
 import PosCounter from '../components/pos/PosCounter';
 import OutletsPanel from '../components/pos/OutletsPanel';
@@ -36,6 +37,7 @@ import {
 } from '../lib/bite';
 import {
   customerInvoice, chefTicket, printHtml, openHtmlPreview, InvoiceOrder,
+  cfgOrDefault, forBrand,
 } from '../lib/invoice';
 import { qrSvg } from '../lib/qr';
 import { NewOrderPopup } from '../components/NewOrderPopup';
@@ -46,17 +48,23 @@ import {
   announceOrdersChanged, isExternalProvider, ORDERS_CHANGED_EVENT, TripRefused,
   type BookCourierBody, type DispatchSheetData, type Suggestion, type RiderStatus, type TripView,
 } from '../lib/dispatch';
+import { BRANDS, type BrandSlug } from '../lib/brands';
+import BrandBadge from '../components/BrandBadge';
 /* ============ types ============ */
 type Status = 'active' | 'inactive';
 
 interface Category {
   id: number; name: string; slug: string;
+  /** multi-brand: 1 Bites Theory, 2 Pearl Platter */
+  brandId?: number;
   description: string; image: string; status: Status; sortOrder: number;
   /** own section at the top of the home page (e.g. Thali, Combos) */
   featured?: boolean;
 }
 interface Product {
   id: number; categoryId: number; name: string; slug: string;
+  /** multi-brand: follows the category */
+  brandId?: number;
   description: string; image: string; videoUrl: string;
   price: number; offerPrice: number; calories: number; protein: number;
   carbs: number; fat: number; rating: number; status: Status;
@@ -86,6 +94,8 @@ interface Order {
   distanceKm?: number | null; deliveryProvider?: string | null;
   /* takeaway: collected at an outlet, no rider */
   fulfillment?: 'delivery' | 'pickup'; pickupOutletId?: number | null; pickupOutletName?: string | null;
+  /* multi-brand: 1 Bites Theory, 2 Pearl Platter */
+  brandId?: number;
 }
 interface OrderHistoryEntry { id: number; orderId: number; status: string; note: string; createdAt: string; }
 interface OrderItem { id: number; orderId: number; productId: number; productName: string; unitPrice: number; quantity: number; lineTotal: number; }
@@ -126,6 +136,23 @@ const ADMIN_KEY_HEADER = () => {
   return h;
 };
 const money = (n: number) => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+/* ── Multi-brand: which brand's menu, offers and home page this admin is
+   editing (Bites Theory / Pearl Platter), or "all" for reports. Kept per
+   browser. Orders and the kitchen always show both brands, with a badge. ── */
+const ADMIN_BRAND_KEY = 'bt_admin_brand';
+type AdminBrand = BrandSlug | 'all';
+function adminBrand(): AdminBrand {
+  try {
+    const v = localStorage.getItem(ADMIN_BRAND_KEY) || '';
+    return v === 'all' || v in BRANDS ? (v as AdminBrand) : 'bites-theory';
+  } catch { return 'bites-theory'; }
+}
+/** the brand to WRITE to (a new category, offer, banner): "all" means Bites Theory */
+function writeBrand(): BrandSlug { const b = adminBrand(); return b === 'all' ? 'bites-theory' : b; }
+const bq = (url: string) => `${url}${url.includes('?') ? '&' : '?'}brand=${adminBrand()}`;
+const BRAND_ROUTES = new Set(['banners']);
+
 /** counter POS client (stable identity — panels use it in effect deps) */
 const POS_API = posApi(ADMIN_KEY_HEADER);
 
@@ -176,7 +203,7 @@ async function apiError(r: Response, fallback: string): Promise<Error> {
 
 const api = {
   async listProducts(): Promise<Product[]> {
-    const r = await fetch(`${API_BASE}/products`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(bq(`${API_BASE}/products`), { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Failed to load products');
     const rows = await r.json();
     return rows.map((p: any) => ({
@@ -196,6 +223,7 @@ const api = {
       swiggyPrice: optPrice(p.swiggyPrice ?? p.swiggy_price),
       toingPrice: optPrice(p.toingPrice ?? p.toing_price),
       sortOrder: Number(p.sortOrder ?? p.sort_order) || 0,
+      brandId: Number(p.brandId ?? p.brand_id ?? 1),
     }));
   },
   async createProduct(d: Partial<Product>) {
@@ -275,13 +303,14 @@ const api = {
     return r.json();
   },
   async offersAll(): Promise<any[]> {
-    const r = await fetch(`${API_BASE}/offers/admin/all`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(bq(`${API_BASE}/offers/admin/all`), { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Failed to load offers');
     return r.json();
   },
   async saveOffer(id: number | null, body: any): Promise<any> {
     const r = await fetch(`${API_BASE}/offers${id ? '/' + id : ''}`, {
-      method: id ? 'PATCH' : 'POST', headers: WRITE_HEADERS, body: JSON.stringify(body),
+      method: id ? 'PATCH' : 'POST', headers: WRITE_HEADERS,
+      body: JSON.stringify(id ? body : { ...body, brandId: BRANDS[writeBrand()].id }),
     });
     if (!r.ok) throw await apiError(r, 'Failed to save offer');
     return r.json();
@@ -292,8 +321,10 @@ const api = {
     return r.json();
   },
   async report(path: string, params: Record<string, any> = {}): Promise<any> {
+    const ab = adminBrand();
     const qs = new URLSearchParams(
-      Object.entries(params).filter(([, v]) => v !== '' && v != null) as any).toString();
+      Object.entries({ ...params, brandId: ab === 'all' ? '' : BRANDS[ab].id })
+        .filter(([, v]) => v !== '' && v != null) as any).toString();
     const r = await fetch(`${API_BASE}/reports/${path}${qs ? '?' + qs : ''}`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Failed to load report');
     return r.json();
@@ -324,7 +355,7 @@ const api = {
     return r.json();
   },
   async listCategories(): Promise<Category[]> {
-    const r = await fetch(`${API_BASE}/categories`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(bq(`${API_BASE}/categories`), { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Failed to load categories');
     const rows = await r.json();
     return rows.map((c: any) => ({
@@ -333,12 +364,13 @@ const api = {
       status: (c.isActive ? 'active' : 'inactive') as Status,
       sortOrder: Number(c.sortOrder) || 0,
       featured: Boolean(c.featured),
+      brandId: Number(c.brandId ?? 1),
     }));
   },
   async createCategory(d: Partial<Category>) {
     const r = await fetch(`${API_BASE}/categories`, {
       method: 'POST', headers: WRITE_HEADERS,
-      body: JSON.stringify({ name: d.name, description: d.description, image: d.image, sortOrder: d.sortOrder, isActive: d.status === 'active', featured: !!d.featured }),
+      body: JSON.stringify({ name: d.name, description: d.description, image: d.image, sortOrder: d.sortOrder, isActive: d.status === 'active', featured: !!d.featured, brandId: BRANDS[writeBrand()].id }),
     });
     if (!r.ok) throw await apiError(r, 'Create failed');
     return r.json();
@@ -374,6 +406,7 @@ const api = {
       fulfillment: o.fulfillment === 'pickup' ? 'pickup' : 'delivery',
       pickupOutletId: o.pickupOutletId != null ? Number(o.pickupOutletId) : null,
       pickupOutletName: o.pickupOutletName ?? null,
+      brandId: Number(o.brandId ?? 1),
     }));
   },
   async getOrderHistory(orderId: number): Promise<OrderHistoryEntry[]> {
@@ -494,24 +527,38 @@ const api = {
   },
   /* ----- Home page (backend src/storefront + settings.storefrontConfig) ----- */
   async loadStorefront(): ReturnType<StorefrontApi['loadStorefront']> {
+    /* each brand has its own home page; Bites Theory's lives in the store settings */
+    if (writeBrand() !== 'bites-theory') {
+      const r = await fetch(`${API_BASE}/brands/admin/all`, { headers: ADMIN_KEY_HEADER() });
+      if (!r.ok) throw await apiError(r, 'Could not load the home page settings');
+      const all = await r.json();
+      return all.find((b: any) => b.slug === writeBrand())?.storefrontConfig;
+    }
     const r = await fetch(`${API_BASE}/settings`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Could not load the home page settings');
     const s = await r.json();
     return s.storefrontConfig;
   },
   async saveStorefront(storefrontConfig: Record<string, unknown>): ReturnType<StorefrontApi['saveStorefront']> {
+    if (writeBrand() !== 'bites-theory') {
+      const rb = await fetch(`${API_BASE}/brands/${BRANDS[writeBrand()].id}`, {
+        method: 'PATCH', headers: WRITE_HEADERS, body: JSON.stringify({ storefrontConfig }),
+      });
+      if (!rb.ok) throw await apiError(rb, 'Could not save the home page settings');
+      return (await rb.json()).storefrontConfig;
+    }
     const r = await fetch(`${API_BASE}/settings`, { method: 'PATCH', headers: WRITE_HEADERS, body: JSON.stringify({ storefrontConfig }) });
     if (!r.ok) throw await apiError(r, 'Could not save the home page settings');
     const s = await r.json();
     return s.storefrontConfig;
   },
   async launchStats(): ReturnType<StorefrontApi['launchStats']> {
-    const r = await fetch(`${API_BASE}/storefront/launch/subscribers`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(`${API_BASE}/storefront/launch/subscribers?brand=${writeBrand()}`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Could not load the opening-day list');
     return r.json();
   },
   async launchCsv(): ReturnType<StorefrontApi['launchCsv']> {
-    const r = await fetch(`${API_BASE}/storefront/launch/subscribers.csv`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(`${API_BASE}/storefront/launch/subscribers.csv?brand=${writeBrand()}`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Could not download the list');
     return r.blob();
   },
@@ -596,13 +643,14 @@ const api = {
 
   /* ----- GENERIC CRUD (used by every remaining module) ----- */
   async genericList(route: string): Promise<any[]> {
-    const r = await fetch(`${API_BASE}/${route}`, { headers: ADMIN_KEY_HEADER() });
+    const r = await fetch(BRAND_ROUTES.has(route) ? bq(`${API_BASE}/${route}`) : `${API_BASE}/${route}`, { headers: ADMIN_KEY_HEADER() });
     if (!r.ok) throw await apiError(r, 'Failed to load');
     return r.json();
   },
   async genericCreate(route: string, body: any) {
     const r = await fetch(`${API_BASE}/${route}`, {
-      method: 'POST', headers: WRITE_HEADERS, body: JSON.stringify(body),
+      method: 'POST', headers: WRITE_HEADERS,
+      body: JSON.stringify(BRAND_ROUTES.has(route) ? { ...body, brandId: BRANDS[writeBrand()].id } : body),
     });
     if (!r.ok) throw await apiError(r, 'Create failed');
     return r.json();
@@ -696,6 +744,34 @@ const C = {
   bg: '#F4F6F3', card: '#fff', ink: '#0D3B2E', muted: '#6b7d74',
   line: '#e4ebe6', greenSoft: '#e8f5e9', orangeSoft: '#fef3e2', red: '#d64545',
 };
+
+/**
+ * Which brand's menu, offers, banners, home page and reports you are working
+ * on. Orders and the kitchen always show both brands (with a badge).
+ */
+function BrandSwitch() {
+  const [v, setV] = useState<AdminBrand>('bites-theory');
+  useEffect(() => { void Promise.resolve().then(() => setV(adminBrand())); }, []);
+  const b = v === 'all' ? null : BRANDS[v];
+  return (
+    <select
+      aria-label="Brand you are managing"
+      value={v}
+      onChange={(e) => {
+        try { localStorage.setItem(ADMIN_BRAND_KEY, e.target.value); } catch { /* private mode */ }
+        location.reload();
+      }}
+      style={{
+        height: 34, borderRadius: 9, padding: '0 10px', fontWeight: 800, fontSize: 12.5, cursor: 'pointer',
+        border: `1.5px solid ${b ? b.colors.orange : C.line}`, background: b ? b.colors.dark : '#fff', color: b ? '#fff' : C.ink,
+      }}
+    >
+      <option value="bites-theory">Bites Theory</option>
+      <option value="pearl-platter">Pearl Platter</option>
+      <option value="all">All brands (reports)</option>
+    </select>
+  );
+}
 
 /* ============ field types for generic CRUD ============ */
 type FieldType = 'text' | 'textarea' | 'number' | 'bool' | 'select' | 'datetime' | 'readonly' | 'lookup' | 'image' | 'video' | 'password';
@@ -1080,6 +1156,7 @@ const NAV: NavGroup[] = [
   ]},
   { title: 'System', items: [
     { key: 'settings', label: 'Store Settings', icon: '⚙️' },
+    { key: 'brands', label: 'Brands', icon: '🏷️' },
     { key: 'invoice_layout', label: 'Invoice Layout', icon: '🧾' },
     { key: 'audit_logs', label: 'Audit Logs', icon: '📋' },
   ]},
@@ -1536,7 +1613,7 @@ function AdminBell({ onGo }: { onGo: (page: string) => void }) {
         <NewOrderPopup
           key={alertOrder.id}
           order={{
-            id: alertOrder.id, orderNumber: alertOrder.orderNumber, total: alertOrder.total,
+            id: alertOrder.id, orderNumber: alertOrder.orderNumber, total: alertOrder.total, brandId: alertOrder.brandId,
             placedAt: alertOrder.placedAt, customerName: alertOrder.customerName,
             customerMobile: alertOrder.customerMobile, deliveryAddress: alertOrder.deliveryAddress,
             zone: alertOrder.zone, distanceKm: alertOrder.distanceKm,
@@ -1797,6 +1874,7 @@ function AdminDashboard({ onLogout, role }: { onLogout: () => void; role?: strin
             <button className="bt-hamburger" onClick={() => setDrawerOpen(true)} style={{ width: 36, height: 36, borderRadius: 9, border: `1px solid ${C.line}`, background: '#fff', placeItems: 'center', fontSize: 17, cursor: 'pointer' }}>☰</button>
             <b style={{ fontSize: 14 }}>{currentItem?.label || 'Dashboard'}</b>
             <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 9 }}>
+              <BrandSwitch />
               <AdminBell onGo={(p) => setPage(p as PageKey)} />
               <div style={{ width: 33, height: 33, borderRadius: '50%', background: `linear-gradient(135deg,${C.green},${C.darkGreen})`, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 13 }}>A</div>
             </div>
@@ -1828,6 +1906,7 @@ function AdminDashboard({ onLogout, role }: { onLogout: () => void; role?: strin
             {effectivePage === 'delivery' && <DeliveryPanel api={api} showToast={showToast} />}
             {effectivePage === 'coupon_assign' && <CouponAssignments showToast={showToast} />}
             {effectivePage === 'invoice_layout' && <InvoiceLayoutPanel adminHeaders={ADMIN_KEY_HEADER} />}
+            {effectivePage === 'brands' && <BrandsPanel adminHeaders={ADMIN_KEY_HEADER} />}
             {effectivePage === 'thali' && <ThaliAdminPanel adminHeaders={ADMIN_KEY_HEADER} showToast={showToast} />}
             {!DEDICATED.includes(effectivePage) && MODULES[effectivePage] && <GenericModule config={MODULES[effectivePage]} showToast={showToast} />}
           </div>
@@ -2448,6 +2527,7 @@ function Orders({ showToast }: { showToast: (m: string) => void }) {
               deliveryAddress: fullOrder.deliveryAddress,
               status: fullOrder.status,
               cookingNote: fullOrder.cookingNote,
+              brandId: fullOrder.brandId ?? o.brandId,
             } as InvoiceOrder, invoiceCfg));
           } catch {
             showToast(`Auto-print failed for ${o.orderNumber} — print it manually`);
@@ -2481,7 +2561,7 @@ function Orders({ showToast }: { showToast: (m: string) => void }) {
               : filtered.length === 0 ? <tr><td style={{ ...td, textAlign: 'center', padding: 50, color: C.muted }} colSpan={6}>No orders yet. Orders placed by customers will appear here.</td></tr>
               : filtered.map(o => (
                 <tr key={o.id}>
-                  <td style={td}><b>{o.orderNumber}</b></td>
+                  <td style={td}><b>{o.orderNumber}</b> <BrandBadge brandId={o.brandId} /></td>
                   <td style={td}>{o.customerName || `User #${o.userId}`}{o.customerMobile ? <><br /><small style={{ color: C.muted }}>{o.customerMobile}</small></> : null}</td>
                   <td style={td}><span style={{ fontSize: 12, fontWeight: 700, color: C.darkGreen }}>{o.zone || '—'}</span></td>
                   <td style={td}><b>{money(o.total)}</b></td>
@@ -2554,11 +2634,12 @@ function OrderDetail({ order, onClose, onChanged, showToast }:
       cookingNote: src.cookingNote,
       deliveryInstructions: src.deliveryInstructions,
       status: src.status,
+      brandId: src.brandId ?? order.brandId,
     };
   }
   function printChef() { printHtml(chefTicket(buildInvoiceOrder(), invoiceCfg)); }
   async function buildQrs() {
-    const cfg = invoiceCfg || undefined;
+    const cfg = invoiceCfg ? forBrand(cfgOrDefault(invoiceCfg), (full || current).brandId ?? order.brandId) : undefined;
     const reorder = cfg?.showReorderQr && cfg?.websiteUrl
       ? await qrSvg(cfg.websiteUrl, { scale: 4 }) : '';
     return { reorder, insta: '' };
@@ -4028,7 +4109,7 @@ function Refunds({ showToast }: { showToast: (m: string) => void }) {
                 <tbody>
                   {data.refundable.map((o: any) => (
                     <tr key={o.orderId}>
-                      <td style={td}><b>{o.orderNumber}</b></td>
+                      <td style={td}><b>{o.orderNumber}</b> <BrandBadge brandId={o.brandId} /></td>
                       <td style={td}>{o.customer || '—'}<div style={{ color: C.muted, fontSize: 12 }}>{o.customerMobile || ''}</div></td>
                       <td style={td}><b>{money(Number(o.paidAmount))}</b></td>
                       <td style={td}>{orderStatusPill(o.orderStatus)}</td>
@@ -4495,7 +4576,7 @@ function Products({ showToast }: { showToast: (m: string) => void }) {
                         <div style={{ width: 40, height: 40, borderRadius: 10, background: C.greenSoft, display: 'grid', placeItems: 'center', fontSize: 17, overflow: 'hidden', flexShrink: 0 }}>
                           {p.image && p.image.startsWith('http') ? <img src={p.image} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : (p.image || '🍱')}
                         </div>
-                        <div><b>{p.name}</b><div style={{ color: C.muted, fontSize: 12 }}>{p.description.slice(0, 36)}</div></div>
+                        <div><b>{p.name}</b> {adminBrand() === 'all' && <BrandBadge brandId={p.brandId} />}<div style={{ color: C.muted, fontSize: 12 }}>{p.description.slice(0, 36)}</div></div>
                       </div>
                     </td>
                     <td style={td}>{catName(p.categoryId)}</td>

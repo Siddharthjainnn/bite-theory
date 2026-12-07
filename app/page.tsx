@@ -24,6 +24,7 @@ import { useCart } from './providers/CartProvider';
 import { fetchStoreSettings } from './lib/bite';
 import { useStoreSettings } from './lib/useStoreSettings';
 import { useDesktopLanding } from './lib/useDesktopLanding';
+import { useBrand } from './providers/BrandProvider';
 
 /**
  * Home — one clean ordering page, top to bottom:
@@ -37,6 +38,7 @@ export default function HomePage() {
   const { status: storeStatus } = useStoreSettings();
   const { add, addThali } = useCart();
   const { isDesktop } = useDesktopLanding();
+  const brand = useBrand();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   // guided intro (admin-controlled in Store Settings) and the tools it opens
@@ -50,6 +52,8 @@ export default function HomePage() {
      always). Settings unreachable → stay quiet. */
   useEffect(() => {
     let alive = true;
+    /* the guided intro (Theory Bhaiya, thali tools) is Bites Theory's */
+    if (!brand.features.guidedIntro) return;
     fetchStoreSettings()
       .then((st) => {
         if (!alive || st?.bhaiyaIntroEnabled === false) return;
@@ -67,7 +71,7 @@ export default function HomePage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [brand.features.guidedIntro]);
 
   const scrollToCategory = (id: number) =>
     setTimeout(() => {

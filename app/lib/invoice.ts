@@ -16,6 +16,7 @@
  * gives you the exact HTML that agent would POST to the printer.
  */
 import { InvoiceConfig, DEFAULT_INVOICE_CONFIG } from './bite';
+import { brandById } from './brands';
 
 export interface InvoiceItem {
   productName: string; quantity: number; unitPrice: number; lineTotal: number;
@@ -36,6 +37,8 @@ export interface InvoiceOrder {
   cookingNote?: string | null;
   deliveryInstructions?: string | null;
   status?: string | null;
+  /** 1 = Bites Theory (default), 2 = Pearl Platter … */
+  brandId?: number | null;
 }
 
 const money = (n: number) => '\u20B9' + Number(n || 0).toLocaleString('en-IN');
@@ -74,10 +77,35 @@ function contentWidth(paper: InvoiceConfig['paper']): string {
   return '76mm';
 }
 
-export function cfgOrDefault(cfg?: Partial<InvoiceConfig> | null): InvoiceConfig {
-  return { ...DEFAULT_INVOICE_CONFIG, ...(cfg || {}),
+export function cfgOrDefault(cfg?: Partial<InvoiceConfig> | null, brandId?: number | null): InvoiceConfig {
+  const base: InvoiceConfig = { ...DEFAULT_INVOICE_CONFIG, ...(cfg || {}),
     columns: { ...DEFAULT_INVOICE_CONFIG.columns, ...(cfg?.columns || {}) } };
+  return forBrand(base, brandId);
 }
+
+/**
+ * The admin's invoice layout is Bites Theory's. For another brand keep the
+ * layout (paper, columns, GST lines, notes) but swap everything that names the
+ * brand, so a Pearl Platter bill never says Bites Theory.
+ */
+export function forBrand(cfg: InvoiceConfig, brandId?: number | null): InvoiceConfig {
+  const b = brandById(brandId);
+  if (b.id === 1) return cfg;
+  return {
+    ...cfg,
+    brandName: b.name,
+    tagline: b.tagline,
+    logoUrl: b.logo,                    // same app serves every brand's /public
+    accentColor: b.colors.green,
+    websiteUrl: b.siteUrl + '/',
+    instagramHandle: '', instagramUrl: '', showInstaQr: false,
+    chefTicketTitle: `${b.name.toUpperCase()} · ${cfg.chefTicketTitle || 'KITCHEN TICKET'}`,
+  };
+}
+
+const hostOf = (url: string) => {
+  try { return new URL(url).host; } catch { return url.replace(/^https?:\/\//, '').replace(/\/$/, ''); }
+};
 
 export function baseStyles(cfg: InvoiceConfig): string {
   const isThermal = cfg.paper !== 'a4';
@@ -140,7 +168,7 @@ export function customerInvoice(
   autoprint = false,
   qr?: { reorder?: string; insta?: string } | null,
 ): string {
-  const cfg = cfgOrDefault(rawCfg);
+  const cfg = cfgOrDefault(rawCfg, order.brandId);
   const when = order.placedAt ? new Date(order.placedAt).toLocaleString('en-IN') : '';
   const cols = cfg.columns;
 
@@ -211,7 +239,7 @@ export function customerInvoice(
   const qrBlock = (qrReorder || qrInsta) ? `
     <hr class="rule">
     <div class="qrrow">
-      ${qrReorder ? `<div class="qrcell"><div class="qrimg">${qrReorder}</div><div class="qrcap"><b>Scan to order again</b><br>www.bitestheory.com</div></div>` : ''}
+      ${qrReorder ? `<div class="qrcell"><div class="qrimg">${qrReorder}</div><div class="qrcap"><b>Scan to order again</b><br>${esc(hostOf(cfg.websiteUrl || 'https://www.bitestheory.com'))}</div></div>` : ''}
       ${qrInsta ? `<div class="qrcell"><div class="qrimg">${qrInsta}</div><div class="qrcap"><b>Follow us</b><br>${esc(cfg.instagramHandle || '')}</div></div>` : ''}
     </div>` : '';
 
@@ -232,7 +260,7 @@ export function customerInvoice(
 
 /** Compact kitchen ticket — big item names + qty, notes, no prices. */
 export function chefTicket(order: InvoiceOrder, rawCfg?: Partial<InvoiceConfig> | null, autoprint = false): string {
-  const cfg = cfgOrDefault(rawCfg);
+  const cfg = cfgOrDefault(rawCfg, order.brandId);
   const when = order.placedAt ? new Date(order.placedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
 
   const inner = `

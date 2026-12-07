@@ -9,8 +9,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { C } from '../lib/bite';
 import GlobalStyle from '../components/GlobalStyle';
+import { useBrand } from '../providers/BrandProvider';
 
 function CompleteProfileInner() {
+  const brandCfg = useBrand();
   const { data: session, status, update } = useSession();
   const router = useRouter();
   const params = useSearchParams();
@@ -61,9 +63,9 @@ function CompleteProfileInner() {
           <header className="bt-head">
             <div className="bt-head-row">
               <div className="bt-brand">
-                <span className="brandmark">B</span>
+                <span className="brandmark">{brandCfg.name.charAt(0)}</span>
                 <div>
-                  <div className="bt-brand-name">Bites Theory</div>
+                  <div className="bt-brand-name">{brandCfg.name}</div>
                   <div className="bt-loc">📍 Indore</div>
                 </div>
               </div>

@@ -52,9 +52,12 @@ import {
   isExternalProvider, localityOf, ORDERS_CHANGED_EVENT,
   type DispatchApi, type RiderStatus, type Suggestion, type TripsApi,
 } from '../lib/dispatch';
+import BrandBadge from './BrandBadge';
 
 type Order = {
   id: number;
+  /* multi-brand: 1 Bites Theory, 2 Pearl Platter */
+  brandId?: number | null;
   orderNumber?: string | null;
   order_number?: string | null;
   status: string;
@@ -388,7 +391,8 @@ export default function LiveOrderBoard({
   const printBoth = async (o: Order) => {
     setBusyId(o.id);
     try {
-      const full = await api.getOrderFull(o.id);
+      const full = { ...(await api.getOrderFull(o.id)) } as any;
+      full.brandId = full.brandId ?? o.brandId ?? 1;
       /* Same source the order-detail printer uses, so the ticket and bill
          printed here are byte-identical to the ones printed there. */
       const settings = await fetchStoreSettings().catch(() => null);
@@ -551,6 +555,7 @@ export default function LiveOrderBoard({
               <div style={{ minWidth: 210, flex: 1 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
                   <b style={{ fontSize: 15.5, color: C.ink }}>{num}</b>
+                  <BrandBadge brandId={o.brandId} />
                   <span style={{
                     fontSize: 10.5, fontWeight: 900, padding: '3px 9px', borderRadius: 99,
                     background: C.greenSoft, color: C.greenDeep, textTransform: 'uppercase',

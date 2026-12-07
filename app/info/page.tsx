@@ -7,8 +7,11 @@ import { useSearchParams } from 'next/navigation';
 import AppShell from '../components/AppShell';
 import AppHeader from '../components/AppHeader';
 import { C } from '../lib/bite';
+import { useBrand } from '../providers/BrandProvider';
 
-const TABS: Record<string, { title: string; body: React.ReactNode }> = {
+type Tabs = Record<string, { title: string; body: React.ReactNode }>;
+
+const BITES_THEORY: Tabs = {
   about: {
     title: 'About Bites Theory',
     body: (
@@ -41,8 +44,33 @@ const TABS: Record<string, { title: string; body: React.ReactNode }> = {
   },
 };
 
+/* Pearl Platter: same company, kitchen and support; its own story. */
+const PEARL_PLATTER: Tabs = {
+  ...BITES_THEORY,
+  about: {
+    title: 'About Pearl Platter',
+    body: (
+      <>
+        <p>Pearl Platter is a cloud kitchen in Indore cooking the food you crave most: pizzas and pastas, rich North Indian curries, continental plates, thick shakes, cakes and fresh bakes.</p>
+        <p>Every order is cooked fresh and delivered by our own riders. Pearl Platter is a sister brand of Bites Theory.</p>
+      </>
+    ),
+  },
+  terms: {
+    title: 'Terms & Privacy',
+    body: (
+      <>
+        <p><b>Terms of Service.</b> By using Pearl Platter you agree to order for lawful personal use. Prices, offers and coupons may change without notice. Orders can’t be cancelled once the kitchen starts preparing them.</p>
+        <p><b>Privacy.</b> We collect your name, email and mobile number only to process and deliver your orders and to send order updates. We never sell your data. Pearl Platter and Bites Theory are run by the same company and share one customer account. You can request deletion of your account by contacting support.</p>
+      </>
+    ),
+  },
+};
+
 function InfoInner() {
   const params = useSearchParams();
+  const brand = useBrand();
+  const TABS = brand.slug === 'pearl-platter' ? PEARL_PLATTER : BITES_THEORY;
   const tab = (params.get('tab') || 'about').toLowerCase();
   const content = TABS[tab] || TABS.about;
 

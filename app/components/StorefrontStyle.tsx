@@ -7,16 +7,19 @@
  *
  * Text colours are picked for ≥ 4.5:1 contrast on their background.
  */
+/* Storefront tokens. Brand colours are CSS variables (app/lib/brands.ts);
+   `veg` stays the FSSAI green on every brand. */
 export const SF = {
-  ink: '#0F1F1A',
-  muted: '#55655F',
-  line: '#E3E9E6',
-  soft: '#F6F8F7',
-  green: '#1F7A3A',
-  deep: '#0D3B2E',
-  orange: '#F59E0B',
-  amberInk: '#8A4206',
-  mint: '#CFE3D6',
+  ink: 'var(--c-sf-ink,#0F1F1A)',
+  muted: 'var(--c-sf-muted,#55655F)',
+  line: 'var(--c-sf-line,var(--c-sf-line,#E3E9E6))',
+  soft: 'var(--c-sf-soft,var(--c-sf-soft,#F6F8F7))',
+  green: 'var(--c-action,#1F7A3A)',
+  veg: '#1F7A3A',
+  deep: 'var(--c-dark,#0D3B2E)',
+  orange: 'var(--c-orange,#F59E0B)',
+  amberInk: 'var(--c-amber-ink,#8A4206)',
+  mint: 'var(--c-mint,#CFE3D6)',
   gold: '#FBD38D',
 };
 
@@ -106,8 +109,8 @@ export default function StorefrontStyle() {
 .sf-grid > .sf-dish{margin-top:0}
 .sf-dish-row{display:flex;gap:12px}
 .sf-dish-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
-.sf-veg{width:14px;height:14px;border:1.5px solid ${SF.green};border-radius:3px;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.sf-veg i{width:6px;height:6px;border-radius:50%;background:${SF.green}}
+.sf-veg{width:14px;height:14px;border:1.5px solid ${SF.veg};border-radius:3px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sf-veg i{width:6px;height:6px;border-radius:50%;background:${SF.veg}}
 .sf-tagrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .sf-tag{font-size:10.5px;font-weight:700;color:${SF.amberInk};background:#FFF1D6;border-radius:6px;padding:2px 7px}
 .sf-tag.red{color:#9B1C1C;background:#FDECEC}
@@ -126,7 +129,7 @@ export default function StorefrontStyle() {
 .sf-img .food-emoji{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:40px}
 .sf-act{position:absolute;left:50%;bottom:0;transform:translateX(-50%)}
 .sf-media.noimg .sf-act{position:static;transform:none}
-.sf-add{width:92px;height:36px;border-radius:10px;border:1px solid #C9DED0;background:#fff;color:${SF.green};
+.sf-add{width:92px;height:36px;border-radius:10px;border:1px solid var(--c-add-border,#C9DED0);background:#fff;color:${SF.green};
   font:inherit;font-size:14px;font-weight:800;letter-spacing:.04em;box-shadow:0 4px 12px rgba(13,59,46,.12);cursor:pointer}
 .sf-add:active{transform:scale(.96)}
 .sf-qty{width:92px;height:36px;border-radius:10px;background:${SF.green};display:flex;align-items:center;justify-content:space-between;

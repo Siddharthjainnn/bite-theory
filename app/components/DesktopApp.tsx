@@ -23,6 +23,7 @@ import LaunchHero from './LaunchHero';
 import StoreClosedBanner from './StoreClosedBanner';
 import LiveOrderCard from './LiveOrderCard';
 import { AppTiles, MenuSections, SiteFooter, TrustStrip } from './StorefrontParts';
+import { useBrand } from '../providers/BrandProvider';
 
 export default function DesktopApp({
   onOpenProfile,
@@ -34,7 +35,8 @@ export default function DesktopApp({
   const openProfile = onOpenProfile || openMenu;
   const { products, categories, loading, error } = useCatalog();
   const { content } = useLanding();
-  const brandName = content.brandName || 'Bites Theory';
+  const brand = useBrand();
+  const brandName = content.brandName || brand.name;
   const brandCity = content.city || '';
   const { settings, status } = useStoreSettings();
   const { storefront } = useStorefront();
@@ -69,7 +71,8 @@ export default function DesktopApp({
           // eslint-disable-next-line @next/next/no-img-element
           <img className="da-logo da-logo-img" src={imgUrl(content.logoUrl)} alt="" />
         ) : (
-          <div className="da-logo">B</div>
+          // eslint-disable-next-line @next/next/no-img-element
+          brand.slug === 'bites-theory' ? <div className="da-logo">B</div> : <img className="da-logo da-logo-img" src={brand.logo} alt="" />
         )}
         <div className="da-brand">{brandName} {brandCity && <span>· {brandCity}</span>}</div>
         <div className="da-search">
@@ -77,7 +80,7 @@ export default function DesktopApp({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search thali, paneer, noodles…"
+            placeholder={`Search ${brand.searchHints.slice(0, 3).join(', ')}…`}
             aria-label="Search the menu"
           />
           {q && <button className="da-search-x" onClick={() => setQ('')} aria-label="Clear search">✕</button>}
@@ -138,7 +141,7 @@ export default function DesktopApp({
                   <div className="da-cart-row"><span>Subtotal</span><span>{money(subtotal)}</span></div>
                   <div className="da-cart-row">
                     <span>Delivery</span>
-                    <span>{deliveryCharge === 0 ? <b style={{ color: '#2e7d32' }}>FREE</b> : money(deliveryCharge)}</span>
+                    <span>{deliveryCharge === 0 ? <b style={{ color: 'var(--c-green-deep,#2e7d32)' }}>FREE</b> : money(deliveryCharge)}</span>
                   </div>
                   {!deliveryFree && freeAbove > subtotal && (
                     <div className="da-cart-hint">Add {money(freeAbove - subtotal)} more for free delivery 🎉</div>

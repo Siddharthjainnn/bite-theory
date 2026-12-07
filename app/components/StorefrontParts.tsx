@@ -17,6 +17,7 @@ import {
   useStorefront,
 } from '../lib/storefront';
 import ProductCard from './ProductCard';
+import { useBrand } from '../providers/BrandProvider';
 
 const Icon = {
   leaf: (
@@ -53,6 +54,7 @@ const Icon = {
 
 export function TrustStrip() {
   const { freeDeliveryAbove, storefront } = useStorefront();
+  const brand = useBrand();
   const z = storefront.zomatoRating;
   return (
     <>
@@ -70,7 +72,7 @@ export function TrustStrip() {
       </div>
     )}
     <section className="sf-trust" aria-label="Why order here">
-      <div>{Icon.leaf}100% pure veg</div>
+      {brand.features.pureVeg ? <div>{Icon.leaf}100% pure veg</div> : <div>{Icon.leaf}Cooked fresh to order</div>}
       {freeDeliveryAbove > 0 && <div className="wide">{Icon.truck}Free delivery above {money(freeDeliveryAbove)}</div>}
       {storefront.priceCompare && <div>{Icon.tag}Lowest price here</div>}
     </section>
@@ -209,9 +211,10 @@ export function AppTiles() {
 }
 
 export function SiteFooter() {
+  const brand = useBrand();
   return (
     <footer className="sf-foot">
-      <b>Bites Theory · Cloud kitchen, Indore</b>
+      <b>{brand.footerLine}</b>
       <nav aria-label="Footer">
         <Link href="/help">Help</Link>
         <Link href="/info?tab=terms">Terms</Link>

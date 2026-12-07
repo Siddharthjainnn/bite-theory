@@ -4,91 +4,101 @@ import { CartProvider } from './providers/CartProvider';
 import AuthProvider from './providers/AuthProvider';
 import MenuProvider from './components/MenuProvider';
 
+import { headers } from 'next/headers';
+import type { Metadata, Viewport } from 'next';
+import BrandProvider from './providers/BrandProvider';
+import { brandCssVars, brandFromHost, type BrandConfig } from './lib/brands';
+
 /* ── Local SEO ──────────────────────────────────────────────────────────
-   IMPORTANT: change SITE_CITY and the address/areaServed below to your REAL
-   delivery city. Your Instagram shows Sagar (M.P); if you actually deliver in
-   Indore, set everything to Indore consistently — Google ranks you for what
-   these fields say, and mismatches hurt you. Keep it truthful. */
-const SITE_URL = 'https://www.bitestheory.com';
+   One site, two brands: the domain decides which (app/lib/brands.ts).
+   Keep these truthful — Google ranks you for what they say. */
 const SITE_CITY = 'Indore';
 const SITE_STATE = 'Madhya Pradesh';
 // Neighbourhoods you actually deliver to — used as areaServed for local reach.
 const AREAS_SERVED = ['Vijay Nagar', 'Sukhliya', 'Rajwada', 'Palasia', 'Bhawarkuan', 'Dewas Naka'];
 
-export const viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  /* Bug #94 — the app could be pinch-zoomed, breaking the fixed nav and the
-     phone-frame layout. maximumScale + userScalable lock it to a native-app
-     feel. NOTE: iOS Safari deliberately IGNORES this (an accessibility
-     decision by Apple — users must always be able to zoom). What actually
-     stopped the iOS auto-zoom is the 16px input rule in GlobalStyle; this
-     covers Android/desktop. */
-  maximumScale: 1,
-  userScalable: false,
-  themeColor: '#0D3B2E',
-};
+async function currentBrand(): Promise<BrandConfig> {
+  const h = await headers();
+  return brandFromHost(h.get('x-forwarded-host') || h.get('host'));
+}
 
-export const metadata = {
-  metadataBase: new URL(SITE_URL),
-  title: {
-    default: 'Bites Theory — Healthy Meals & Protein Thali Delivery in Indore',
-    template: '%s | Bites Theory',
-  },
-  description:
-    `Healthy thalis and high-protein meals delivered fresh in ${SITE_CITY}, under ₹99. ` +
-    `Serving ${AREAS_SERVED.slice(0, 4).join(', ')} and nearby areas. Balanced nutrition, fresh ingredients, on time.`,
-  keywords: [
-    `healthy food delivery ${SITE_CITY}`,
-    `protein meals ${SITE_CITY}`,
-    `thali delivery ${SITE_CITY}`,
-    ...AREAS_SERVED.map((a) => `food delivery ${a} ${SITE_CITY}`),
-    'diet food near me', 'healthy meals under 99',
-  ],
-  alternates: { canonical: SITE_URL },
-  openGraph: {
-    type: 'website',
-    url: SITE_URL,
-    siteName: 'Bites Theory',
-    title: 'Bites Theory — Healthy Meals & Protein Thali Delivery in Indore',
-    description: `Healthy thalis and protein meals delivered fresh in ${SITE_CITY}, under ₹99.`,
-    images: [{ url: '/logo.jpeg', width: 512, height: 512, alt: 'Bites Theory' }],
-    locale: 'en_IN',
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Bites Theory — Healthy Meals in Indore',
-    description: `Healthy thalis and protein meals delivered fresh in ${SITE_CITY}, under ₹99.`,
-    images: ['/logo.jpeg'],
-  },
-  robots: { index: true, follow: true },
-};
+export async function generateViewport(): Promise<Viewport> {
+  const b = await currentBrand();
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    /* Bug #94 — the app could be pinch-zoomed, breaking the fixed nav and the
+       phone-frame layout. maximumScale + userScalable lock it to a native-app
+       feel. NOTE: iOS Safari deliberately IGNORES this (an accessibility
+       decision by Apple — users must always be able to zoom). What actually
+       stopped the iOS auto-zoom is the 16px input rule in GlobalStyle; this
+       covers Android/desktop. */
+    maximumScale: 1,
+    userScalable: false,
+    themeColor: b.colors.dark,
+  };
+}
 
-/* LocalBusiness structured data — this is what tells Google you're a real
-   food business in Indore serving these neighbourhoods. Powers the rich
-   result (logo, rating, area) and helps local ranking. */
-const localBusinessJsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'Restaurant',
-  '@id': `${SITE_URL}/#restaurant`,
-  name: 'Bites Theory',
-  image: `${SITE_URL}/logo.jpeg`,
-  url: SITE_URL,
-  servesCuisine: ['Healthy', 'North Indian', 'South Indian', 'Thali'],
-  priceRange: '₹',
-  address: {
-    '@type': 'PostalAddress',
-    addressLocality: SITE_CITY,
-    addressRegion: SITE_STATE,
-    addressCountry: 'IN',
-  },
-  areaServed: AREAS_SERVED.map((a) => ({ '@type': 'City', name: `${a}, ${SITE_CITY}` })),
-  aggregateRating: { '@type': 'AggregateRating', ratingValue: '5.0', reviewCount: '20' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const b = await currentBrand();
+  return {
+    metadataBase: new URL(b.siteUrl),
+    title: { default: b.seo.title, template: b.seo.titleTemplate },
+    description: b.seo.description,
+    keywords: b.seo.keywords,
+    applicationName: b.name,
+    alternates: { canonical: b.siteUrl },
+    icons: b.slug === 'bites-theory' ? undefined : { icon: b.icon, apple: b.icon },
+    openGraph: {
+      type: 'website',
+      url: b.siteUrl,
+      siteName: b.name,
+      title: b.seo.title,
+      description: b.seo.description,
+      images: [{ url: b.ogImage, width: 512, height: 512, alt: b.name }],
+      locale: 'en_IN',
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: b.seo.title,
+      description: b.seo.description,
+      images: [b.ogImage],
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+/* Restaurant structured data — tells Google this is a real food business in
+   Indore serving these neighbourhoods. */
+function restaurantJsonLd(b: BrandConfig) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Restaurant',
+    '@id': `${b.siteUrl}/#restaurant`,
+    name: b.name,
+    image: `${b.siteUrl}${b.ogImage}`,
+    url: b.siteUrl,
+    servesCuisine: b.seo.cuisines,
+    priceRange: b.seo.priceRange,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: SITE_CITY,
+      addressRegion: SITE_STATE,
+      addressCountry: 'IN',
+    },
+    areaServed: AREAS_SERVED.map((a) => ({ '@type': 'City', name: `${a}, ${SITE_CITY}` })),
+    /* Bites Theory's existing rating line is kept as it was; Pearl Platter
+       shows none until it has real reviews. */
+    ...(b.slug === 'bites-theory'
+      ? { aggregateRating: { '@type': 'AggregateRating', ratingValue: '5.0', reviewCount: '20' } }
+      : {}),
+  };
+}
+
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const b = await currentBrand();
   return (
-    <html lang="en">
+    <html lang="en" data-brand={b.slug} style={brandCssVars(b) as React.CSSProperties}>
       <head>
         {/* Bites Theory Rider app (rider-app/) is for delivery partners only:
             any page other than /rider bounces back to /rider inside it. */}
@@ -97,17 +107,26 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             __html: "if(/BitesTheoryRider/.test(navigator.userAgent)&&location.pathname.indexOf('/rider')!==0)location.replace('/rider')",
           }}
         />
+        {b.fontHref && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+            <link rel="stylesheet" href={b.fontHref} />
+          </>
+        )}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(localBusinessJsonLd) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd(b)) }}
         />
       </head>
       <body style={{ margin: 0 }}>
-        <AuthProvider>
-          <CartProvider>
-            <MenuProvider>{children}</MenuProvider>
-          </CartProvider>
-        </AuthProvider>
+        <BrandProvider slug={b.slug}>
+          <AuthProvider>
+            <CartProvider>
+              <MenuProvider>{children}</MenuProvider>
+            </CartProvider>
+          </AuthProvider>
+        </BrandProvider>
       </body>
     </html>
   );

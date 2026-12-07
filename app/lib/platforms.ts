@@ -41,7 +41,7 @@ export const PLATFORMS: Platform[] = [
     blurb: 'Everyday lowest prices',
     art: '🛵',
     logo: '/logos/toing.png',
-    gradient: 'linear-gradient(150deg,#F5317F 0%,#c9166a 55%,#0D3B2E 100%)',
+    gradient: 'linear-gradient(150deg,#F5317F 0%,#c9166a 55%,var(--c-dark,#0D3B2E) 100%)',
     shadow: '0 8px 22px rgba(245,49,127,.34)',
     enabled: true,
   },
@@ -53,7 +53,7 @@ export const PLATFORMS: Platform[] = [
     blurb: 'Same kitchen, same menu',
     art: '🍽️',
     logo: '/logos/swiggy.png',
-    gradient: 'linear-gradient(150deg,#FC8019 0%,#e06a05 55%,#0D3B2E 100%)',
+    gradient: 'linear-gradient(150deg,#FC8019 0%,#e06a05 55%,var(--c-dark,#0D3B2E) 100%)',
     shadow: '0 8px 22px rgba(252,128,25,.32)',
     /* Flip to false to hide the tile without deleting the config. */
     enabled: true,

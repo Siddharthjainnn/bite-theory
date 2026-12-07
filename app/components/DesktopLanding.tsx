@@ -206,7 +206,7 @@ export default function DesktopLanding({ onEnter }: { onEnter: () => void }) {
         .dl-stat-v { font-size: 24px; font-weight: 900; color: ${C.orange}; }
         .dl-stat-l { font-size: 12px; color: #8fb3a3; }
         .dl-hero-art { position: relative; height: 320px; }
-        .dl-halo { position: absolute; right: 20px; top: 20px; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle, ${C.green}33, transparent 68%); border: 2px dashed rgba(245,158,11,.3); }
+        .dl-halo { position: absolute; right: 20px; top: 20px; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, ${C.green} 20%, transparent), transparent 68%); border: 2px dashed rgba(245,158,11,.3); }
         .dl-food { position: absolute; font-size: 44px; animation: dlFloat 6s ease-in-out infinite; filter: drop-shadow(0 8px 14px rgba(0,0,0,.18)); }
         .dl-food2 { animation-name: dlFloat2; }
         .dl-wave { display: block; width: 100%; height: 40px; position: relative; z-index: 1; }

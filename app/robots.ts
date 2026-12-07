@@ -1,10 +1,12 @@
 import type { MetadataRoute } from 'next';
-
-const SITE_URL = 'https://www.bitestheory.com';
+import { headers } from 'next/headers';
+import { brandFromHost } from './lib/brands';
 
 /* Let Google crawl public pages; keep private/transactional ones out of the
    index (they have no SEO value and can leak into results). */
-export default function robots(): MetadataRoute.Robots {
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const h = await headers();
+  const SITE_URL = brandFromHost(h.get('x-forwarded-host') || h.get('host')).siteUrl;
   return {
     rules: {
       userAgent: '*',

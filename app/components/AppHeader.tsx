@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import NotificationBell from './NotificationBell';
 import { useMenu } from './MenuProvider';
 import { useLanding } from '../lib/useLanding';
+import { useBrand } from '../providers/BrandProvider';
 
 /**
  * Shared header used across pages.
@@ -58,7 +59,8 @@ export default function AppHeader({
      name, logo and city all come from here so a rebrand in /admin updates
      the header everywhere — no code change needed. */
   const { content } = useLanding();
-  const brandName = content.brandName || 'Bites Theory';
+  const brand = useBrand();
+  const brandName = content.brandName || brand.name;
   const brandCity = content.city || '';
   const brandLogo = content.logoUrl || '';
 
@@ -80,10 +82,7 @@ export default function AppHeader({
   }
 
   // Swiggy-style rotating search placeholder (cycles healthy-food prompts)
-  const SEARCH_HINTS = [
-    'thali', 'high-protein meals', 'paneer bowls', 'healthy snacks',
-    'khichdi', 'salads', 'under \u20b999 combos', 'fresh juices',
-  ];
+  const SEARCH_HINTS = brand.searchHints;
   const [hintIdx, setHintIdx] = useState(0);
   const [hintShow, setHintShow] = useState(true);
   useEffect(() => {
@@ -151,7 +150,7 @@ export default function AppHeader({
                   text mark if both fail — header never looks broken. */}
               <img
                 className="bt-logo"
-                src={brandLogo || '/logo.jpeg'}
+                src={brandLogo || brand.logo}
                 alt={brandName}
                 onError={(e) => {
                   const el = e.currentTarget;
@@ -267,16 +266,16 @@ export default function AppHeader({
   animation:acctPop .2s cubic-bezier(.34,1.4,.64,1) both}
 @keyframes acctPop{from{opacity:0;transform:translateY(-8px) scale(.96)}to{opacity:1;transform:none}}
 @media(min-width:520px){.bt-acct-pop{right:calc(50% - 240px + 14px)}}
-.bt-acct-name{font-size:12px;font-weight:800;color:#0D3B2E;padding:6px 10px 8px;border-bottom:1px solid #eef3f0;margin-bottom:4px}
+.bt-acct-name{font-size:12px;font-weight:800;color:var(--c-dark,#0D3B2E);padding:6px 10px 8px;border-bottom:1px solid #eef3f0;margin-bottom:4px}
 .bt-acct-pop button{display:flex;align-items:center;gap:8px;background:none;border:none;text-align:left;
-  padding:9px 10px;border-radius:9px;font-size:13px;color:#0D3B2E;cursor:pointer}
+  padding:9px 10px;border-radius:9px;font-size:13px;color:var(--c-dark,#0D3B2E);cursor:pointer}
 .bt-acct-pop button:hover{background:#f2f7f4}
 .bt-search--live{display:flex;align-items:center;gap:8px;background:#fff;
   border:1.5px solid #e4ebe6;border-radius:14px;padding:0 10px;margin:10px 0 2px;
   box-shadow:0 2px 10px rgba(13,59,46,.05)}
 .bt-search-go{background:none;border:none;font-size:16px;cursor:pointer;padding:0 2px;line-height:1}
 .bt-search-input{flex:1;border:none;outline:none;background:none;padding:12px 2px;
-  font-size:14px;color:#0D3B2E}
+  font-size:14px;color:var(--c-dark,#0D3B2E)}
 .bt-search-input::placeholder{color:#9fb0a8}
 .bt-search-field{position:relative;flex:1;display:flex;align-items:center}
 .bt-search-field .bt-search-input{width:100%}
