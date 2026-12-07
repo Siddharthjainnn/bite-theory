@@ -9,6 +9,8 @@ import FoodImage from '../../components/FoodImage';
 import ProductCard from '../../components/ProductCard';
 import CartBar from '../../components/CartBar';
 import { useCatalog } from '../../lib/useCatalog';
+import { useBrand } from '../../providers/BrandProvider';
+import PearlDish from '../../components/pearl/PearlDish';
 import { useCart } from '../../providers/CartProvider';
 import {
   Product,
@@ -25,7 +27,20 @@ import {
   ProductReview,
 } from '../../lib/bite';
 
-export default function ProductDetailPage({
+/* Pearl Platter has its own dish page design */
+function PearlProductPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { products, categories, loading } = useCatalog();
+  const product = products.find((p) => p.id === Number(id));
+  return <PearlDish product={product} products={products} categories={categories} loading={loading} />;
+}
+
+export default function ProductDetailPage(props: { params: Promise<{ id: string }> }) {
+  const brand = useBrand();
+  return brand.slug === 'pearl-platter' ? <PearlProductPage {...props} /> : <BitesProductPage {...props} />;
+}
+
+function BitesProductPage({
   params,
 }: {
   params: Promise<{ id: string }>;

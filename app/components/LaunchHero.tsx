@@ -9,72 +9,11 @@
  * types their number. From the opening time on it turns into "Now open".
  */
 
-import { useEffect, useState } from 'react';
-import { useSession } from 'next-auth/react';
-import { subscribeLaunch } from '../lib/bite';
-import { openingDay, timeLeft, useStorefront } from '../lib/storefront';
-
-type Step = 'idle' | 'phone' | 'saving' | 'done';
+import { useLaunch } from '../lib/useLaunch';
 
 export default function LaunchHero({ desktop = false }: { desktop?: boolean }) {
-  const { storefront, loaded } = useStorefront();
-  const l = storefront.launch;
-  const { status: auth } = useSession();
-  const [now, setNow] = useState<number | null>(null);
-  const [step, setStep] = useState<Step>('idle');
-  const [phone, setPhone] = useState('');
-  const [err, setErr] = useState('');
-  const [doneText, setDoneText] = useState('');
-
-  /* tick once a second while counting down; `now` starts null so the server
-     render and the first client render match */
-  useEffect(() => {
-    const tick = () => setNow(Date.now());
-    const first = setTimeout(tick, 0);
-    const t = setInterval(tick, 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(t);
-    };
-  }, []);
-
-  /* remember on this device that they already signed up */
-  useEffect(() => {
-    try {
-      if (localStorage.getItem(`bt_launch_${l.opensAt}`)) {
-        Promise.resolve().then(() => setStep('done'));
-      }
-    } catch {}
-  }, [l.opensAt]);
-
-  if (!loaded || !l.enabled || !l.area) return null;
-  const left = now === null ? null : timeLeft(l.opensAt, now);
-  const isOpen = now !== null && left === null;
-  const day = openingDay(l.opensAt);
-
-  async function join(withPhone?: string) {
-    setErr('');
-    setStep('saving');
-    try {
-      const r = await subscribeLaunch(withPhone);
-      setDoneText(r.already ? "You're already on the list. See you there!" : "You're on the list. See you there!");
-      setStep('done');
-      try {
-        localStorage.setItem(`bt_launch_${l.opensAt}`, '1');
-      } catch {}
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : '';
-      /* signed in but no mobile on the profile → ask for it */
-      if (!withPhone) {
-        setStep('phone');
-        return;
-      }
-      setErr(msg || 'Could not save that. Please try again.');
-      setStep('phone');
-    }
-  }
-
-  const onNotify = () => (auth === 'authenticated' ? join() : setStep('phone'));
+  const { l, visible, left, isOpen, day, step, phone, setPhone, err, doneText, join, onNotify } = useLaunch();
+  if (!visible) return null;
 
   const pin = (
     <>

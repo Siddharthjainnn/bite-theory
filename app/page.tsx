@@ -25,6 +25,7 @@ import { fetchStoreSettings } from './lib/bite';
 import { useStoreSettings } from './lib/useStoreSettings';
 import { useDesktopLanding } from './lib/useDesktopLanding';
 import { useBrand } from './providers/BrandProvider';
+import PearlHome, { PearlHeader } from './components/pearl/PearlHome';
 
 /**
  * Home — one clean ordering page, top to bottom:
@@ -93,6 +94,35 @@ export default function HomePage() {
 
   // Desktop gets the full-width layout built from the same pieces.
   if (isDesktop) return <DesktopApp />;
+
+  /* Pearl Platter has its own app design (light, premium) */
+  if (brand.slug === 'pearl-platter') {
+    return (
+      <AppShell
+        header={<PearlHeader />}
+        footerExtra={<CartBar />}
+        overlay={<FlashDealBar />}
+      >
+        <PearlHome
+          products={products}
+          categories={categories}
+          loading={loading}
+          error={error}
+          extra={
+            <>
+              {!storeStatus.open && (
+                <section style={{ padding: '16px 20px 0' }}>
+                  <StoreClosedBanner status={storeStatus} />
+                </section>
+              )}
+              <LiveOrderCard />
+            </>
+          }
+        />
+        <SiteFooter />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell

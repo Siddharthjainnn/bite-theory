@@ -10,6 +10,32 @@ import ProductCard from '../components/ProductCard';
 import CartBar from '../components/CartBar';
 import { useCatalog } from '../lib/useCatalog';
 import { Category, Product } from '../lib/bite';
+import { useBrand } from '../providers/BrandProvider';
+import PearlMenu from '../components/pearl/PearlMenu';
+
+/* Pearl Platter has its own menu design */
+function PearlMenuPage() {
+  const { products, categories, loading, error } = useCatalog();
+  const params = useSearchParams();
+  const cat = Number(params.get('cat')) || null;
+  return (
+    <AppShell footerExtra={<CartBar />}>
+      <PearlMenu
+        products={products}
+        categories={categories}
+        loading={loading}
+        error={error}
+        initialQ={params.get('q') || ''}
+        initialCat={cat}
+      />
+    </AppShell>
+  );
+}
+
+function MenuChooser() {
+  const brand = useBrand();
+  return brand.slug === 'pearl-platter' ? <PearlMenuPage /> : <MenuInner />;
+}
 
 function MenuInner() {
   const { products, categories, loading, error } = useCatalog();
@@ -169,7 +195,7 @@ function MenuInner() {
 export default function MenuPage() {
   return (
     <Suspense fallback={null}>
-      <MenuInner />
+      <MenuChooser />
     </Suspense>
   );
 }

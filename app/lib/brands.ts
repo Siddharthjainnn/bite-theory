@@ -128,7 +128,7 @@ export const BRANDS: Record<BrandSlug, BrandConfig> = {
       mint: '#DCE7F3', addBorder: '#BFD3EE', amberInk: '#1E4F95',
     },
     displayFont: "'Cormorant Garamond', Georgia, 'Times New Roman', serif",
-    fontHref: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Montserrat:wght@500;600;700&display=swap',
+    fontHref: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Montserrat:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap',
     seo: {
       title: `Pearl Platter — Pure Veg Indian, Italian, Mexican, Continental, Shakes & Smoothies in ${CITY}`,
       titleTemplate: '%s | Pearl Platter',
