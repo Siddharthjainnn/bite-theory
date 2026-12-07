@@ -24,8 +24,13 @@ export type TripStop = {
   lat: number | null; lng: number | null; cashToCollect: number; deliveredAt: string | null;
   /* journey: when the rider reached the store / this customer; a reported problem */
   atStoreAt?: string | null; atCustomerAt?: string | null; issue?: string | null;
+  /* a partner kitchen's parcel: whose it is, and the kitchen's note about it */
+  merchantName?: string | null; parcelNote?: string | null;
 };
-export type PickupPoint = { name: string; address: string | null; lat: number | null; lng: number | null; mapsUrl: string | null };
+export type PickupPoint = {
+  name: string; address: string | null; lat: number | null; lng: number | null; mapsUrl: string | null;
+  phone?: string | null; merchantId?: number | null;
+};
 export type RiderTrip = {
   shiftStatus: 'online' | 'offline';
   trip: { id: number; status: 'planned' | 'picked_up' | 'done' | 'cancelled'; stops: TripStop[]; atStoreAt?: string | null } | null;
@@ -129,7 +134,10 @@ export default function RiderTripPanel({
   const trip = data.trip;
   const left = trip ? trip.stops.filter((s) => !s.deliveredAt) : [];
   const nextStop = left[0];
-  const allPacked = trip ? trip.stops.every((s) => ['food_ready', 'assigned_to_delivery'].includes(s.status)) : false;
+  /* partner kitchen trip: the parcel is ready when it is in the rider's hand */
+  const partner = !!trip?.stops.some((s) => s.merchantName);
+  const allPacked = trip
+    ? partner || trip.stops.every((s) => ['food_ready', 'assigned_to_delivery'].includes(s.status)) : false;
   const cash = left.reduce((n, s) => n + s.cashToCollect, 0);
   const store = data.pickup || null;
   const kmToStore = pos && store?.lat != null && store?.lng != null
@@ -182,18 +190,22 @@ export default function RiderTripPanel({
 
           {phase === 1 && (
             <div className="rtp-task">
-              <div className="rtp-task-h">Go to the store</div>
+              <div className="rtp-task-h">{partner ? 'Go to the partner kitchen' : 'Go to the store'}</div>
               <div className="rtp-task-b">
+                {partner && <span className="rtp-partner">Partner parcel</span>}
                 <b>{store?.name || 'Kitchen'}</b>
                 {kmToStore != null && <span> · {kmToStore} km away</span>}
                 {store?.address && <div className="rtp-addr">{store.address}</div>}
               </div>
               <div className="rtp-acts">
                 {store?.mapsUrl && (
-                  <a href={store.mapsUrl} target="_blank" rel="noopener noreferrer" className="rtp-nav">Navigate to store ↗</a>
+                  <a href={store.mapsUrl} target="_blank" rel="noopener noreferrer" className="rtp-nav">
+                    {partner ? 'Navigate to kitchen ↗' : 'Navigate to store ↗'}
+                  </a>
                 )}
+                {partner && store?.phone && <a href={`tel:${store.phone}`} className="rtp-call">Call kitchen</a>}
                 <button className="rtp-go" disabled={busy} onClick={() => step(trip.stops[0].orderId, 'at-store')}>
-                  I&apos;m at the store
+                  {partner ? 'I\'m at the kitchen' : <>I&apos;m at the store</>}
                 </button>
               </div>
             </div>
@@ -201,7 +213,12 @@ export default function RiderTripPanel({
           {phase === 2 && (
             <div className="rtp-task">
               <div className="rtp-task-h">Collect {trip.stops.length === 1 ? 'the bag' : `all ${trip.stops.length} bags`}</div>
-              <div className="rtp-task-b">Check each order number and the cash to collect, then start the trip.</div>
+              <div className="rtp-task-b">
+                {partner
+                  ? <>Ask the kitchen staff for order <b>{trip.stops.map((x) => x.orderNumber).join(', ')}</b>. Check the parcel is sealed, then start the trip.</>
+                  : 'Check each order number and the cash to collect, then start the trip.'}
+                {partner && store?.phone && <div className="rtp-acts"><a href={`tel:${store.phone}`} className="rtp-call">Call kitchen</a></div>}
+              </div>
             </div>
           )}
           {phase >= 3 && nextStop && (
@@ -215,6 +232,9 @@ export default function RiderTripPanel({
                 {nextStop.address && <div className="rtp-addr">{nextStop.address}</div>}
                 {nextStop.landmark && <div className="rtp-addr">Landmark: {nextStop.landmark}</div>}
                 {nextStop.instructions && <div className="rtp-note">“{nextStop.instructions}”</div>}
+                {nextStop.merchantName && (
+                  <div className="rtp-addr">📦 {nextStop.merchantName} parcel{nextStop.parcelNote ? `: ${nextStop.parcelNote}` : ''}</div>
+                )}
                 {nextStop.cashToCollect > 0 && <div className="rtp-note">Collect {money(nextStop.cashToCollect)} cash</div>}
                 {nextStop.issue && <div className="rtp-issue">Reported: {nextStop.issue}</div>}
               </div>
@@ -281,11 +301,14 @@ export default function RiderTripPanel({
                     {s.address && <div className="rtp-addr">{s.address}</div>}
                     {s.landmark && <div className="rtp-addr">Landmark: {s.landmark}</div>}
                     {s.instructions && <div className="rtp-note">“{s.instructions}”</div>}
+                    {s.merchantName && (
+                      <div className="rtp-addr">📦 {s.merchantName} parcel{s.parcelNote ? `: ${s.parcelNote}` : ''}</div>
+                    )}
                     {!done && (
                       <div className="rtp-acts">
                         <a href={navUrl(s)} target="_blank" rel="noopener noreferrer" className="rtp-nav">Navigate ↗</a>
                         {s.customerMobile && <a href={`tel:${s.customerMobile}`} className="rtp-call">Call</a>}
-                        {trip.status === 'planned' && !['food_ready', 'assigned_to_delivery'].includes(s.status) && (
+                        {trip.status === 'planned' && !partner && !['food_ready', 'assigned_to_delivery'].includes(s.status) && (
                           <span className="rtp-wait">Still cooking</span>
                         )}
                       </div>
@@ -302,7 +325,11 @@ export default function RiderTripPanel({
             </button>
           )}
           {trip.status === 'planned' && !atStore && (
-            <p className="rtp-hint">Tap <b>I&apos;m at the store</b> when you reach it; the kitchen is told you&apos;re there.</p>
+            <p className="rtp-hint">
+              {partner
+                ? <>Tap <b>I&apos;m at the kitchen</b> when you reach it; the kitchen is told you&apos;re there.</>
+                : <>Tap <b>I&apos;m at the store</b> when you reach it; the kitchen is told you&apos;re there.</>}
+            </p>
           )}
         </div>
       )}
@@ -316,6 +343,8 @@ export default function RiderTripPanel({
 }
 
 const CSS = `
+.rtp-partner{display:inline-block;margin:0 6px 4px 0;padding:2px 8px;border-radius:99px;background:${C.orangeSoft};
+  color:${C.orangeDeep};font-size:11px;font-weight:900}
 .rtp-steps{display:flex;gap:5px;margin:2px 0 10px;flex-wrap:wrap}
 .rtp-steps span{font-size:11px;font-weight:800;padding:4px 8px;border-radius:99px;background:#f1f4f2;color:${C.muted}}
 .rtp-steps span[data-on="1"]{background:${C.dark};color:#fff}

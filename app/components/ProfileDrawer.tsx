@@ -247,6 +247,8 @@ export default function ProfileDrawer({
   transition:transform .34s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
   box-shadow:12px 0 40px rgba(0,0,0,.3);overflow-y:auto}
 .drawer.on{transform:translateX(0)}
+/* closed: no shadow peeking at the screen edge, and out of the tab order */
+.drawer:not(.on){box-shadow:none;visibility:hidden;transition:transform .34s cubic-bezier(.4,0,.2,1),visibility 0s linear .34s}
 @media(min-width:520px){
   .drawer-scrim{top:18px;bottom:18px;height:calc(100vh - 36px);border-radius:30px}
   /* Desktop: dock the drawer to the LEFT edge of the centered phone frame

@@ -440,6 +440,8 @@ export default function RiderPage() {
     addon?: boolean; extraKm?: number | null;
     bonuses?: { label: string; amount: number }[];
     pickup?: { name: string; address: string | null; lat: number | null; lng: number | null } | null;
+    /** a partner kitchen's parcel (collected there, not at our kitchen) */
+    partner?: boolean;
   };
   const [offers, setOffers] = useState<Offer[]>([]);
   const [offerMsg, setOfferMsg] = useState('');
@@ -1025,7 +1027,16 @@ export default function RiderPage() {
             <div style={{ background: '#f4f8f5', borderRadius: 14, padding: 12, marginBottom: 14 }}>
               {offer.pickup && (
                 <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: `1px dashed ${C.line}` }}>
+                  {offer.partner && (
+                    <span style={{
+                      display: 'inline-block', marginRight: 6, background: C.orangeSoft, color: C.orangeDeep,
+                      fontWeight: 900, fontSize: 11, padding: '2px 8px', borderRadius: 99,
+                    }}>Partner parcel</span>
+                  )}
                   🏪 <b>Pick up: {offer.pickup.name}</b>
+                  {offer.partner && offer.pickup.address && (
+                    <div style={{ color: C.muted, fontSize: 12.5, marginTop: 2 }}>{offer.pickup.address}</div>
+                  )}
                   {myPos && offer.pickup.lat != null && offer.pickup.lng != null && (
                     <span style={{ color: C.muted }}> · {kmFrom(myPos, { lat: offer.pickup.lat, lng: offer.pickup.lng })} km from you</span>
                   )}
@@ -1033,7 +1044,7 @@ export default function RiderPage() {
               )}
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: 6 }}>
                 <span>{offer.distanceKm != null ? `🛵 ${offer.distanceKm} km to customer` : '🛵 —'}</span>
-                <span>{offer.readyInMin === 0 ? '🍱 Food ready' : `🍱 Ready in ${offer.readyInMin} min`}</span>
+                <span>{offer.readyInMin === 0 ? (offer.partner ? '📦 Parcel ready' : '🍱 Food ready') : `${offer.partner ? '📦' : '🍱'} Ready in ${offer.readyInMin} min`}</span>
               </div>
               <div>📍 {offer.address || 'Address on order'}</div>
               <div style={{ marginTop: 6, fontWeight: 700 }}>
