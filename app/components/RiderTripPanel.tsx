@@ -62,8 +62,10 @@ const navUrl = (s: TripStop) =>
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || '')}`;
 
 export default function RiderTripPanel({
-  api, onChanged, refreshKey, pos, onDeliver, onQr,
+  api, onChanged, refreshKey, pos, onDeliver, onQr, hideShift = false,
 }: {
+  /** the page shows its own online/offline switch */
+  hideShift?: boolean;
   api: (path: string, init?: RequestInit) => Promise<unknown>;
   /** called after pickup / shift change so the page refreshes its order cards */
   onChanged: (trip: RiderTrip | null) => void;
@@ -155,10 +157,10 @@ export default function RiderTripPanel({
     ? Math.max(0, Math.round((new Date(nextStop.atCustomerAt).getTime() + waitMin * 60_000 - tick) / 1000)) : null;
 
   return (
-    <div style={{ margin: '0 14px 12px' }}>
+    <div style={{ margin: hideShift ? 0 : '0 14px 12px' }}>
       <style>{CSS}</style>
 
-      <div className="rtp-shift" data-on={online ? '1' : '0'}>
+      {!hideShift && <div className="rtp-shift" data-on={online ? '1' : '0'}>
         <div>
           <b>{online ? 'You are online' : 'You are offline'}</b>
           <span>{online ? 'The kitchen can give you trips.' : 'You won\'t be given new trips.'}</span>
@@ -166,7 +168,7 @@ export default function RiderTripPanel({
         <button disabled={busy} onClick={() => setShift(online ? 'offline' : 'online')}>
           {online ? 'Go offline' : 'Go online'}
         </button>
-      </div>
+      </div>}
 
       {trip && (
         <div className="rtp-card">

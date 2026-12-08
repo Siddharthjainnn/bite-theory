@@ -13,6 +13,8 @@ import RiderTripPanel, { type RiderTrip } from '../components/RiderTripPanel';
 import RiderIncentives from '../components/RiderIncentives';
 import RiderWallet from '../components/RiderWallet';
 import BrandBadge, { brandIdOfName } from '../components/BrandBadge';
+import { brandById } from '../lib/brands';
+import { R, RIDER_CSS, Icon, Scooter, Stat, SectionHead, TabBar, type Tab } from './RiderUI';
 import {
   askNotificationPermission, hasTracker, inRiderApp, nativeSend, openAppSettings,
   startNativeGps, startTracker, stopTracker, trackerStatus,
@@ -110,6 +112,12 @@ async function api(path: string, init?: RequestInit) {
   return data;
 }
 
+/** extra fields the rider endpoints add to an order */
+type RO = ApiOrder & {
+  cashToCollect?: number; customerName?: string | null; customerMobile?: string | null; tip?: number;
+  brandId?: number | null; deliveredAt?: string | null; createdAt?: string;
+};
+
 type QrState = {
   orderId: number; qrId: string; imageUrl: string; amount: number; closeBy: string;
 } | null;
@@ -173,7 +181,6 @@ export default function RiderPage() {
   const [completed, setCompleted] = useState<ApiOrder[]>([]); // #13/#16 delivered history
   const [gpsOn, setGpsOn] = useState(false);
   const [earnings, setEarnings] = useState<RiderEarnings | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
   const watchId = useRef<number | null>(null);
   const nativeStop = useRef<(() => void) | null>(null);
   const [gpsDenied, setGpsDenied] = useState(false);
@@ -347,6 +354,17 @@ export default function RiderPage() {
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [gpsDenied]);
+
+  /* screens */
+  const [tab, setTab] = useState<Tab>('home');
+  const [orderTab, setOrderTab] = useState<'active' | 'done'>('active');
+  const [orderQuery, setOrderQuery] = useState('');
+  const [greeting, setGreeting] = useState('Hello');
+  useEffect(() => {
+    const h = new Date().getHours();
+    const t = setTimeout(() => setGreeting(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'), 0);
+    return () => clearTimeout(t);
+  }, []);
 
   async function login() {
     setErr(''); setBusy(true);
@@ -536,379 +554,479 @@ export default function RiderPage() {
     } finally { setBusy(false); }
   }
 
-  const page: React.CSSProperties = {
-    minHeight: '100vh', background: C.bg, fontFamily: 'system-ui, sans-serif',
-    maxWidth: 480, margin: '0 auto', padding: '0 0 40px',
-  };
-  const card: React.CSSProperties = {
-    background: '#fff', border: `1px solid ${C.line}`, borderRadius: 16,
-    padding: 14, margin: '0 14px 12px',
-  };
   const btn = (bg: string, color = '#fff'): React.CSSProperties => ({
-    background: bg, color, border: 'none', borderRadius: 10, padding: '11px 16px',
-    fontWeight: 800, fontSize: 13, cursor: 'pointer', width: '100%',
+    background: bg, color, border: 'none', borderRadius: 14, padding: '13px 16px',
+    fontWeight: 600, fontSize: 14, cursor: 'pointer', width: '100%', fontFamily: 'inherit',
   });
+
+  /* the cash hand-in box lives on the Earnings tab */
+  const goHandIn = () => {
+    setTab('earnings');
+    setTimeout(() => document.getElementById('wallet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
+
+  /* ── shift (online / offline) from the page's own switch ── */
+  const [shiftBusy, setShiftBusy] = useState(false);
+  async function toggleShift() {
+    if (shiftOnline === null) return;
+    setShiftBusy(true); setErr('');
+    try {
+      await api('/delivery/riders/me/shift', {
+        method: 'PATCH', body: JSON.stringify({ status: shiftOnline ? 'offline' : 'online' }),
+      });
+      setShiftOnline(!shiftOnline);
+      setTripKey((k) => k + 1);
+    } catch (e: unknown) {
+      setErr(e instanceof Error ? e.message : 'Could not change your status');
+    } finally { setShiftBusy(false); }
+  }
+
+  const fonts = (
+    <>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" />
+      <style>{RIDER_CSS}</style>
+    </>
+  );
 
   /* ── login screen ── */
   if (!rider) {
     return (
-      <div style={page}>
-        <div style={{ background: C.dark, color: '#fff', padding: '26px 20px', borderRadius: '0 0 24px 24px', marginBottom: 20 }}>
-          <div style={{ fontSize: 26 }}>🛵</div>
-          <div style={{ fontWeight: 800, fontSize: 20 }}>Bites Theory Rider</div>
-          <div style={{ fontSize: 13, opacity: 0.85 }}>Deliver happiness, one bite at a time</div>
+      <div className="rp" style={{ paddingBottom: 40 }}>
+        {fonts}
+        <div className="rp-login-hero">
+          <Scooter size={150} />
+          <h1>Bites Theory Rider</h1>
+          <p>Deliver happiness, one bite at a time</p>
         </div>
-        <div style={card}>
-          <div style={{ fontWeight: 800, fontSize: 14, marginBottom: 10 }}>Rider login</div>
-          <input
-            style={{ width: '100%', border: `1px solid ${C.line}`, borderRadius: 10, padding: '11px 12px', fontSize: 14, marginBottom: 10 }}
-            placeholder="Registered mobile number"
-            inputMode="tel"
-            value={mobile}
-            onChange={(e) => setMobile(e.target.value)}
-          />
-          <input
-            style={{ width: '100%', border: `1px solid ${C.line}`, borderRadius: 10, padding: '11px 12px', fontSize: 14, marginBottom: 10 }}
-            placeholder="Access code"
-            type="password"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-          />
-          <button style={btn(C.green)} onClick={login} disabled={busy || mobile.trim().length < 10}>
-            {busy ? 'Checking…' : 'Login'}
+        <form className="rp-card" style={{ margin: '-40px 16px 0', position: 'relative' }}
+          onSubmit={(e) => { e.preventDefault(); if (!busy && mobile.trim().length >= 10) void login(); }}>
+          <div style={{ fontSize: 18, fontWeight: 700 }}>Sign in</div>
+          <div style={{ fontSize: 13, color: R.muted, marginTop: 2 }}>Use the mobile number the kitchen registered for you.</div>
+          <label className="rp-field">
+            <span>Mobile number</span>
+            <input inputMode="tel" autoComplete="tel" placeholder="10-digit mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+          </label>
+          <label className="rp-field">
+            <span>Access code</span>
+            <input type="password" autoComplete="current-password" placeholder="Code from the kitchen" value={code} onChange={(e) => setCode(e.target.value)} />
+          </label>
+          <button type="submit" className="rp-btn pri" style={{ width: '100%', marginTop: 18, minHeight: 54, fontSize: 15.5 }}
+            disabled={busy || mobile.trim().length < 10}>
+            {busy ? 'Checking…' : 'Sign in'}
           </button>
-          {err && <div style={{ color: '#c0392b', fontSize: 12.5, marginTop: 8, fontWeight: 600 }}>{err}</div>}
-        </div>
-        <div style={{ textAlign: 'center', fontSize: 12, marginTop: 4 }}>
-          <a href="/rider/privacy" style={{ color: C.muted }}>Privacy policy</a>
-          <span style={{ color: C.muted }}> · </span>
-          <a href="/rider/terms" style={{ color: C.muted }}>Terms of use</a>
+          {err && <div className="rp-alert err" style={{ margin: '12px 0 0' }}>{err}</div>}
+        </form>
+        <div style={{ textAlign: 'center', fontSize: 12.5, marginTop: 18 }}>
+          <a href="/rider/privacy" style={{ color: R.muted }}>Privacy policy</a>
+          <span style={{ color: R.muted }}> · </span>
+          <a href="/rider/terms" style={{ color: R.muted }}>Terms of use</a>
         </div>
       </div>
     );
   }
 
-  /* ── dashboard ── */
-  return (
-    <div style={page}>
-      <div style={{ background: C.dark, color: '#fff', padding: '18px 20px', borderRadius: '0 0 24px 24px', marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontWeight: 800, fontSize: 16 }}>🛵 {rider.name}</div>
-          <div style={{ fontSize: 12, opacity: 0.85 }}>
-            {rider.vehicleNo || 'Rider'} · GPS {gpsOn ? '🟢 live' : '⚪ idle'}
+  /* ── signed in ── */
+  const firstName = (rider.name || 'Rider').trim().split(/\s+/)[0];
+  const initial = (rider.name || 'R').trim()[0]?.toUpperCase() || 'R';
+  const todayAmt = earnings ? Number(earnings.today.amount) : 0;
+  const todayCount = earnings ? earnings.today.deliveries : 0;
+  const cap = Number(earnings?.cashCap ?? 0);
+  const owes = earnings ? Number(earnings.cashOwed ?? earnings.cashInHand) : 0;
+  const cashBlocked = !!earnings?.cashCapReached;
+  const cashNear = cap > 0 && !cashBlocked && owes >= cap * 0.7;
+  const doneSorted = [...completed].sort((a, b) =>
+    new Date(String((b as RO).deliveredAt || (b as RO).placedAt || (b as RO).createdAt)).getTime() - new Date(String((a as RO).deliveredAt || (a as RO).placedAt || (a as RO).createdAt)).getTime());
+  const when = (iso?: string | null) => iso
+    ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  const q = orderQuery.trim().toLowerCase();
+  const match = (o: ApiOrder) => !q || [o.orderNumber, o.deliveryAddress, (o as RO).customerName]
+    .some((v) => String(v || '').toLowerCase().includes(q));
+
+  const cashCard = earnings && (
+    <div className="rp-card">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <span className="rp-li-ic" style={{ background: cashBlocked ? R.redSoft : R.amberSoft, color: cashBlocked ? R.red : R.amber }}>{Icon.cash()}</span>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 13, color: R.muted }}>Cash in hand</div>
+          <div style={{ fontSize: 20, fontWeight: 700, color: cashBlocked ? R.red : R.ink }}>
+            {money(earnings.cashInHand)}
+            {cap > 0 && <span style={{ fontSize: 13, fontWeight: 500, color: R.muted }}> / {money(cap)} limit</span>}
           </div>
         </div>
-        <button onClick={logout} style={{ background: 'rgba(255,255,255,.15)', color: '#fff', border: 'none', borderRadius: 8, padding: '7px 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-          Logout
-        </button>
+        {earnings.cashInHand > 0 && (
+          <button type="button" className="rp-btn ghost-g" style={{ minHeight: 40 }} onClick={goHandIn}>Hand in</button>
+        )}
       </div>
-
-      {err && <div style={{ ...card, color: '#c0392b', fontWeight: 600, fontSize: 13 }}>{err}</div>}
-
-      {gpsDenied && (deliveryActive || (hasTracker() && shiftOnline === true)) && (
-        <div style={{ ...card, background: '#fff8e6', border: '1px solid #f3e3b3', fontSize: 13 }}>
-          <b>📍 Location is off</b>
-          <div style={{ color: C.muted, margin: '4px 0 10px' }}>
-            The customer can&apos;t see you on the map. Turn on Location (GPS) on the phone and
-            allow it for Bites Theory Rider, then come back to this screen.
-          </div>
-          <button style={btn(C.green)} onClick={openAppSettings}>Open settings</button>
-        </div>
+      {cap > 0 && (
+        <div className="rp-cashbar"><i style={{ width: `${Math.min(100, (owes / cap) * 100)}%`, background: cashBlocked ? R.red : cashNear ? R.orange : R.green }} /></div>
       )}
+      <div style={{ fontSize: 12.5, color: cashBlocked ? R.red : cashNear ? '#9A4D00' : R.muted, fontWeight: cashBlocked ? 600 : 400, marginTop: cap > 0 ? 0 : 10 }}>
+        {cashBlocked
+          ? 'Cash limit reached: no new cash orders until you hand in cash. Prepaid orders still come.'
+          : cashNear
+            ? `${money(Number(earnings.cashHeadroom ?? 0))} left before cash orders pause.`
+            : `Collected ${money(earnings.codCollected)} · handed in ${money(earnings.codDeposited)}`}
+        {earnings.cashOwed != null && Number(earnings.unpaidPay) > 0 && (
+          <> · your unpaid pay {money(Number(earnings.unpaidPay))} is set against it, so you owe <b>{money(owes)}</b></>
+        )}
+      </div>
+    </div>
+  );
 
-      {/* ── earnings (§4.2) + COD cash (§4.3) + history (§4.4) ── */}
-      {earnings && (
-        <div style={card}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <b style={{ fontSize: 14 }}>💰 My earnings</b>
-            <button onClick={() => setShowHistory((v) => !v)}
-              style={{ background: 'none', border: 'none', color: C.greenDeep, fontWeight: 700, fontSize: 12, cursor: 'pointer' }}>
-              {showHistory ? 'Hide history' : 'History ▾'}
+  const activeCard = (o: ApiOrder) => {
+    const cash = Number((o as RO).cashToCollect ?? 0);
+    return (
+      <article key={o.id} className="rp-oc" data-k="active">
+        <div className="rp-oc-h">
+          <span className="rp-oc-n">Order <b>{o.orderNumber}</b> <BrandBadge brandId={(o as RO).brandId} onlyOther /></span>
+          {cash > 0 ? <span className="rp-pill cash">COLLECT {money(cash)}</span> : <span className="rp-pill paid">PAID · NOTHING TO COLLECT</span>}
+        </div>
+        <div className="rp-oc-b">
+          <span className="rp-li-ic">{Icon.bag()}</span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="rp-oc-t">{(o as RO).customerName || 'Customer'}</div>
+            <div className="rp-oc-s">{Icon.pin(15)}<span>{o.deliveryAddress || 'Address on order'}</span></div>
+            {Number((o as RO).tip) > 0 && (
+              <div className="rp-oc-s" style={{ color: R.greenDeep, fontWeight: 600 }}>💚 {money(Number((o as RO).tip))} tip for you</div>
+            )}
+          </div>
+        </div>
+        {o.deliveryLat != null && mapFor === o.id && (
+          <div style={{ borderRadius: 16, overflow: 'hidden', border: `1px solid ${R.line}`, marginTop: 12 }}>
+            <iframe title={`Customer location for ${o.orderNumber}`}
+              src={`https://maps.google.com/maps?q=${o.deliveryLat},${o.deliveryLng}&z=16&output=embed`}
+              style={{ width: '100%', height: 220, border: 0, display: 'block' }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+          </div>
+        )}
+        <div className={(o as RO).customerMobile && o.deliveryLat != null ? 'rp-acts2' : 'rp-acts'}>
+          {(o as RO).customerMobile && (
+            <a className="rp-btn ghost" href={`tel:${(o as RO).customerMobile}`}>{Icon.phone(18)} Call</a>
+          )}
+          {o.deliveryLat != null && (
+            <a className="rp-btn dark" href={`https://www.google.com/maps/dir/?api=1&destination=${o.deliveryLat},${o.deliveryLng}`} target="_blank" rel="noreferrer">{Icon.nav(18)} Navigate</a>
+          )}
+        </div>
+        <div className="rp-acts">
+          {o.deliveryLat != null && (
+            <button type="button" className="rp-btn ghost-g" onClick={() => setMapFor((cur) => (cur === o.id ? null : o.id))}>
+              {Icon.pin(18)} {mapFor === o.id ? 'Hide map' : 'See drop pin on map'}
+            </button>
+          )}
+          {o.status === 'assigned_to_delivery' && (
+            <button type="button" className="rp-btn orange" disabled={busy} onClick={() => setStatus(o.id, 'out_for_delivery', 'Rider picked up the order')}>
+              {Icon.bag(18)} Picked up — start delivery
+            </button>
+          )}
+          {o.status === 'out_for_delivery' && (
+            <button type="button" className="rp-btn purple" disabled={busy} onClick={() => setStatus(o.id, 'arriving_soon', 'Rider arriving soon')}>
+              {Icon.pin(18)} Arriving soon
+            </button>
+          )}
+          {(o.status === 'out_for_delivery' || o.status === 'arriving_soon') && cash > 0 && (
+            <button type="button" className="rp-btn blue" disabled={busy || qrBusy} onClick={() => showQr(o.id)}>Customer pays by UPI QR</button>
+          )}
+          {(o.status === 'out_for_delivery' || o.status === 'arriving_soon') && (
+            <button type="button" className="rp-btn pri" disabled={busy} onClick={() => setStatus(o.id, 'delivered', 'Delivered to customer')}>
+              {Icon.check(18)} Mark delivered
+            </button>
+          )}
+        </div>
+      </article>
+    );
+  };
+
+  const doneCard = (o: ApiOrder) => (
+    <article key={o.id} className="rp-oc">
+      <div className="rp-oc-h">
+        <span className="rp-oc-n">Order <b>{o.orderNumber}</b></span>
+        <span className="rp-pill done">{Icon.check(13)} COMPLETED</span>
+      </div>
+      <div className="rp-oc-b">
+        <span className="rp-li-ic">{Icon.bag()}</span>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div className="rp-oc-t">{brandById((o as RO).brandId).name}</div>
+          <div className="rp-oc-s">{Icon.pin(15)}<span>{o.deliveryAddress || 'Address on order'}</span></div>
+          <div className="rp-oc-s">{when((o as RO).deliveredAt || (o as RO).placedAt || (o as RO).createdAt)} · order {money(Number(o.total))}</div>
+        </div>
+      </div>
+    </article>
+  );
+
+  return (
+    <div className="rp">
+      {fonts}
+
+      {/* ════════ HOME ════════ */}
+      {tab === 'home' && (
+        <>
+          <header className="rp-top">
+            <span className="rp-ava">{initial}</span>
+            <div style={{ minWidth: 0 }}>
+              <div className="rp-hi">{greeting},</div>
+              <div className="rp-name">{rider.name}</div>
+              <div className="rp-role">Rider · Bites Theory</div>
+            </div>
+            <span className="rp-gps" data-on={gpsOn ? '1' : '0'}><i /> GPS {gpsOn ? 'live' : 'idle'}</span>
+          </header>
+
+          <div className="rp-pad">
+            {shiftOnline !== null && (
+              <section className="rp-card rp-duty" data-on={shiftOnline ? '1' : '0'}>
+                <span className="rp-duty-ic">{Icon.signal(24)}</span>
+                <div style={{ minWidth: 0 }}>
+                  <b>{shiftOnline ? 'You are online' : 'You are offline'}</b>
+                  <span>{shiftOnline ? 'New orders will ring on this phone.' : 'Go online to get orders.'}</span>
+                </div>
+                <button type="button" role="switch" aria-checked={shiftOnline} aria-label="Online for orders"
+                  className="rp-switch" disabled={shiftBusy} onClick={toggleShift}>
+                  {shiftOnline ? 'ONLINE' : 'OFFLINE'}
+                </button>
+              </section>
+            )}
+          </div>
+
+          {err && <div className="rp-alert err">{err}</div>}
+          {gpsDenied && (deliveryActive || (hasTracker() && shiftOnline === true)) && (
+            <div className="rp-alert warn">
+              <b>Location is off.</b> The customer can&apos;t see you on the map. Turn on Location (GPS) and allow it for Bites Theory Rider, then come back.
+              <button type="button" className="rp-btn pri" style={{ width: '100%', marginTop: 10 }} onClick={openAppSettings}>Open settings</button>
+            </div>
+          )}
+
+          {/* the current trip comes first: it is what the rider is doing now */}
+          <div className="rp-pad rp-mt">
+            <RiderTripPanel api={api} onChanged={onTrip} refreshKey={tripKey} pos={myPos} hideShift
+              onDeliver={(id) => { void setStatus(id, 'delivered'); }}
+              onQr={(id) => { void showQr(id); }} />
+          </div>
+
+          <div className="rp-pad rp-mt">
+            <section className="rp-hero" aria-label="Today">
+              <div className="rp-hero-k"><span>{Icon.rupee(20)}</span> Today&apos;s earnings</div>
+              <div className="rp-hero-v">{money(todayAmt)}</div>
+              <div className="rp-hero-s">
+                <span>{Icon.check(15)} {todayCount} deliver{todayCount === 1 ? 'y' : 'ies'}</span>
+                {Number(earnings?.today.bonus) > 0 && <span>{Icon.gift(15)} {money(Number(earnings?.today.bonus))} bonus</span>}
+              </div>
+              <div className="rp-hero-art"><Scooter size={128} /></div>
+            </section>
+
+            <div className="rp-stats">
+              <Stat icon={Icon.bag(20)} tint={R.greenDeep} bg={R.greenSoft} label="Active" value={mine.length} sub="on you now" />
+              <Stat icon={Icon.wallet(20)} tint={R.blue} bg={R.blueSoft} label="This week" value={money(Number(earnings?.week.amount ?? 0))}
+                sub={`${earnings?.week.deliveries ?? 0} deliveries`} />
+              <Stat icon={Icon.cash(20)} tint={cashBlocked ? R.red : R.amber} bg={cashBlocked ? R.redSoft : R.amberSoft} label="Cash in hand"
+                value={money(Number(earnings?.cashInHand ?? 0))} sub={cap > 0 ? `limit ${money(cap)}` : 'to hand in'} />
+            </div>
+          </div>
+
+          {/* targets, peak bonuses, rain pay */}
+          <div className="rp-mt"><RiderIncentives api={api} refreshKey={tripKey} /></div>
+
+          {mine.length > 0 && (
+            <>
+              <SectionHead title={`My deliveries (${mine.length})`} action={<button type="button" className="rp-link" onClick={() => setTab('orders')}>Open {Icon.chevron(16)}</button>} />
+              {sortedMine.slice(0, 2).map(activeCard)}
+            </>
+          )}
+          {mine.length === 0 && shiftOnline !== false && (
+            <div className="rp-empty">
+              <Scooter size={110} />
+              <b>Waiting for your next order</b>
+              <span>Keep the app open. New orders ring here, and the kitchen can also assign one to you.</span>
+            </div>
+          )}
+
+          <SectionHead title="Quick access" />
+          <div className="rp-quick">
+            <button type="button" className="rp-qt" onClick={() => setTab('earnings')}>
+              <span style={{ background: R.greenSoft, color: R.greenDeep }}>{Icon.wallet(22)}</span><b>Earnings</b><small>pay &amp; history</small>
+            </button>
+            <button type="button" className="rp-qt" onClick={goHandIn}>
+              <span style={{ background: R.amberSoft, color: R.amber }}>{Icon.cash(22)}</span><b>Hand in cash</b><small>UPI or counter</small>
+            </button>
+            <button type="button" className="rp-qt" onClick={() => setTab('orders')}>
+              <span style={{ background: R.purpleSoft, color: R.purple }}>{Icon.orders(22)}</span><b>Orders</b><small>active &amp; done</small>
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 10 }}>
-            <div style={{ background: '#e8f5e9', borderRadius: 12, padding: 10 }}>
-              <div style={{ fontSize: 11, color: C.muted }}>Today · {earnings.today.deliveries} deliveries</div>
-              <div style={{ fontWeight: 800, fontSize: 18, color: C.greenDeep }}>{money(earnings.today.amount)}</div>
-              {Number(earnings.today.bonus) > 0 && (
-                <div style={{ fontSize: 11, color: C.greenDeep, fontWeight: 700 }}>incl. {money(Number(earnings.today.bonus))} bonus</div>
-              )}
-            </div>
-            <div style={{ background: '#f2f6f3', borderRadius: 12, padding: 10 }}>
-              <div style={{ fontSize: 11, color: C.muted }}>This week · {earnings.week.deliveries} deliveries</div>
-              <div style={{ fontWeight: 800, fontSize: 18 }}>{money(earnings.week.amount)}</div>
-              {Number(earnings.week.bonus) > 0 && (
-                <div style={{ fontSize: 11, color: C.muted, fontWeight: 700 }}>incl. {money(Number(earnings.week.bonus))} bonus</div>
-              )}
-            </div>
-          </div>
-          {(() => {
-            const cap = Number(earnings.cashCap ?? 0);
-            const blockedNow = !!earnings.cashCapReached;
-            const owes = earnings.cashOwed ?? earnings.cashInHand;
-            const near = cap > 0 && !blockedNow && owes >= cap * 0.7;
-            /* Show the wall BEFORE the rider hits it. Being refused an order
-               mid-shift with no warning is how you lose good riders. */
-            const skin = blockedNow
-              ? { bg: '#fdecea', bd: '#f5c6c2', tint: '#a32d2d' }
-              : near
-                ? { bg: '#fff8e6', bd: '#f3e3b3', tint: '#854f0b' }
-                : { bg: '#fff8e6', bd: '#f3e3b3', tint: C.ink };
-            return (
-              <div style={{ background: skin.bg, border: `1px solid ${skin.bd}`, borderRadius: 12, padding: 10, fontSize: 12.5 }}>
-                <div style={{ color: skin.tint }}>
-                  💵 <b>COD cash in hand: {money(earnings.cashInHand)}</b>
-                  {cap > 0 && earnings.cashOwed == null && <span style={{ color: C.muted }}> / {money(cap)} limit</span>}
-                </div>
-                {earnings.cashOwed != null && Number(earnings.unpaidPay) > 0 && (
-                  <div style={{ color: C.muted, marginTop: 2 }}>
-                    Your unpaid pay {money(Number(earnings.unpaidPay))} counts against it → you owe <b style={{ color: skin.tint }}>{money(owes)}</b>
-                    {cap > 0 && <> / {money(cap)} limit</>}
+
+          <SectionHead title="Recent activity" action={doneSorted.length > 0 ? <button type="button" className="rp-link" onClick={() => { setOrderTab('done'); setTab('orders'); }}>View all</button> : undefined} />
+          {doneSorted.length === 0 ? (
+            <div className="rp-empty" style={{ marginTop: 0 }}><b>No deliveries yet</b><span>Your completed deliveries will show here.</span></div>
+          ) : (
+            <div className="rp-list">
+              {doneSorted.slice(0, 3).map((o) => (
+                <div key={o.id} className="rp-li">
+                  <span className="rp-li-ic">{Icon.bag()}</span>
+                  <div className="rp-li-b">
+                    <div className="rp-li-t">Order {o.orderNumber}</div>
+                    <div className="rp-li-s">{when((o as RO).deliveredAt || (o as RO).placedAt || (o as RO).createdAt)}</div>
                   </div>
-                )}
-                {cap > 0 && (
-                  <div style={{ height: 5, background: '#00000012', borderRadius: 3, margin: '7px 0 5px', overflow: 'hidden' }}>
-                    <div style={{
-                      height: '100%',
-                      width: `${Math.min(100, (owes / cap) * 100)}%`,
-                      background: blockedNow ? '#a32d2d' : near ? '#ba7517' : C.green,
-                    }} />
-                  </div>
-                )}
-                {blockedNow ? (
-                  <div style={{ color: '#a32d2d', fontWeight: 700, marginTop: 2 }}>
-                    Cash limit reached — no new cash orders until you hand in cash.
-                    You can still take prepaid orders. <a href="#wallet" style={{ color: '#a32d2d' }}>Hand in now ›</a>
-                  </div>
-                ) : near ? (
-                  <div style={{ color: '#854f0b', marginTop: 2 }}>
-                    {money(Number(earnings.cashHeadroom ?? 0))} left before cash orders pause. <a href="#wallet" style={{ color: '#854f0b', fontWeight: 700 }}>Hand in cash ›</a>
-                  </div>
-                ) : (
-                  <div style={{ color: C.muted, marginTop: 2 }}>
-                    Collected {money(earnings.codCollected)} · Handed in {money(earnings.codDeposited)}
-                    {earnings.cashInHand > 0 && <> · <a href="#wallet" style={{ color: C.greenDeep, fontWeight: 700 }}>Hand in ›</a></>}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-          {showHistory && (
-            <div style={{ marginTop: 10 }}>
-              {earnings.history.length === 0 && (
-                <div style={{ fontSize: 12.5, color: C.muted }}>No completed deliveries yet.</div>
-              )}
-              {earnings.history.map((h) => (
-                <div key={h.orderId} style={{ display: 'flex', justifyContent: 'space-between', padding: '7px 0', borderBottom: `1px solid ${C.line}`, fontSize: 12.5 }}>
-                  <div>
-                    <b>{h.orderNumber || `#${h.orderId}`}</b>
-                    <div style={{ color: C.muted, fontSize: 11 }}>
-                      {new Date(h.createdAt).toLocaleString()}
-                      {/* Bug #64/#65: show this order's real value + how it was paid,
-                          so deliveries no longer all look identical. */}
-                      {h.orderValue != null && ` · order ${money(Number(h.orderValue))}`}
-                      {h.paymentMethod && ` · ${h.paymentMethod === 'cod' ? 'COD' : 'Online'}`}
-                      {/* Bug #61: only show cash-to-collect when there's actually
-                          cash to collect (COD with a non-zero balance). */}
-                      {h.paymentMethod === 'cod' && Number(h.cashToCollect) > 0 &&
-                        ` · collect ${money(Number(h.cashToCollect))}`}
-                    </div>
-                    <div style={{ color: C.muted, fontSize: 11 }}>
-                      Your payout: fare {money(Number(h.baseFare))}
-                      {Number(h.distancePay) > 0 && ` + dist ${money(Number(h.distancePay))}`}
-                      {Number(h.batchBonus) > 0 && ` + batch ${money(Number(h.batchBonus))}`}
-                      {Number(h.tip) > 0 && ` + tip ${money(Number(h.tip))} 💚`}
-                      {Number(h.bonus) > 0 && ` + bonus ${money(Number(h.bonus))} 🎁`}
-                    </div>
-                  </div>
-                  <b style={{ color: C.greenDeep }}>{money(Number(h.total) + Number(h.bonus || 0))}</b>
+                  <span style={{ color: R.green }}>{Icon.check(22)}</span>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* shift + the current trip in drop order */}
-      <RiderTripPanel
-        api={api} onChanged={onTrip} refreshKey={tripKey}
-        pos={myPos}
-        onDeliver={(id) => { void setStatus(id, 'delivered'); }}
-        onQr={(id) => { void showQr(id); }}
-      />
-
-      {/* my active deliveries */}
-      <div style={{ margin: '0 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>
-        My deliveries ({mine.length})
-      </div>
-      {mine.length === 0 && (
-        <div style={{ ...card, color: C.muted, fontSize: 13 }}>No active delivery. Accept one below 👇</div>
+      {/* ════════ ORDERS ════════ */}
+      {tab === 'orders' && (
+        <>
+          <header className="rp-ph">
+            <div style={{ flex: 1 }}>
+              <h1>Orders</h1>
+              <p>Manage and track your deliveries</p>
+            </div>
+            <button type="button" className="rp-round" aria-label="Refresh" onClick={() => { void refresh(rider); }}>{Icon.refresh(20)}</button>
+          </header>
+          <div className="rp-seg" role="tablist">
+            <button type="button" role="tab" aria-selected={orderTab === 'active'} className={orderTab === 'active' ? 'on' : ''} onClick={() => setOrderTab('active')}>
+              Active <em>{mine.length}</em>
+            </button>
+            <button type="button" role="tab" aria-selected={orderTab === 'done'} className={orderTab === 'done' ? 'on' : ''} onClick={() => setOrderTab('done')}>
+              Completed <em>{completed.length}</em>
+            </button>
+          </div>
+          <label className="rp-search">
+            {Icon.search(20)}
+            <input type="search" aria-label="Search orders" placeholder="Search order number or address" value={orderQuery} onChange={(e) => setOrderQuery(e.target.value)} />
+          </label>
+          {err && <div className="rp-alert err">{err}</div>}
+          {orderTab === 'active' ? (
+            sortedMine.filter(match).length ? sortedMine.filter(match).map(activeCard) : (
+              <div className="rp-empty"><b>{q ? 'No match' : 'No active deliveries'}</b><span>{q ? 'Try another order number.' : 'Orders you accept will appear here.'}</span></div>
+            )
+          ) : (
+            doneSorted.filter(match).length ? doneSorted.filter(match).map(doneCard) : (
+              <div className="rp-empty"><b>{q ? 'No match' : 'No completed deliveries yet'}</b><span>{q ? 'Try another order number.' : 'Delivered orders will show here.'}</span></div>
+            )
+          )}
+        </>
       )}
-      {sortedMine.map((o) => (
-        <div key={o.id} style={card}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <b style={{ fontSize: 14 }}>{o.orderNumber}</b>
-              <BrandBadge brandId={(o as any).brandId} onlyOther />
-            </span>
-            {/* Bug #61 — the rider was shown the ORDER VALUE even on prepaid /
-                free-delivery orders, which read like money to collect. Show
-                only what actually changes hands at the door. */}
-            {Number((o as any).cashToCollect ?? 0) > 0 ? (
-              <b style={{ color: C.greenDeep }}>
-                COLLECT {money(Number((o as any).cashToCollect))}
-              </b>
-            ) : (
-              <span style={{
-                fontSize: 11.5, fontWeight: 800, color: '#137a43', background: '#e7f7ee',
-                borderRadius: 12, padding: '3px 10px',
-              }}>
-                PAID ✓ — nothing to collect
-              </span>
-            )}
-          </div>
-          <div style={{ fontSize: 12.5, color: C.muted, marginBottom: 10 }}>
-            📍 {o.deliveryAddress || 'Address on order'}
-            {Number((o as any).tip) > 0 && (
-              <span style={{ display: 'inline-block', marginLeft: 6, background: '#e8f5e9', color: C.greenDeep, borderRadius: 8, padding: '2px 7px', fontWeight: 700 }}>
-                💚 ₹{Number((o as any).tip)} tip for you
-              </span>
-            )}
-          </div>
 
-          {/* #77: a rider who can't find the door can now call the customer.
-              Contact is sent only for THIS rider's in-flight orders. */}
-          {(o as any).customerMobile && (
-            <a
-              href={`tel:${(o as any).customerMobile}`}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none',
-                background: '#eef7f1', border: `1px solid ${C.line}`, borderRadius: 12,
-                padding: '10px 12px', marginBottom: 10,
-              }}
-            >
-              <span style={{ fontSize: 17 }}>📞</span>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: C.ink }}>
-                  {(o as any).customerName || 'Customer'}
-                </div>
-                <div style={{ fontSize: 12, color: C.muted }}>{(o as any).customerMobile}</div>
+      {/* ════════ EARNINGS ════════ */}
+      {tab === 'earnings' && (
+        <>
+          <header className="rp-ph">
+            <div style={{ flex: 1 }}>
+              <h1>Earnings</h1>
+              <p>Your pay, bonuses and cash</p>
+            </div>
+          </header>
+          <div className="rp-pad">
+            <section className="rp-hero" aria-label="This week">
+              <div className="rp-hero-k"><span>{Icon.wallet(20)}</span> This week</div>
+              <div className="rp-hero-v">{money(Number(earnings?.week.amount ?? 0))}</div>
+              <div className="rp-hero-s">
+                <span>{earnings?.week.deliveries ?? 0} deliveries</span>
+                {Number(earnings?.week.bonus) > 0 && <span>incl. {money(Number(earnings?.week.bonus))} bonus</span>}
+                <span>Today {money(todayAmt)}</span>
               </div>
-              <span style={{
-                background: C.green, color: '#fff', fontSize: 11.5, fontWeight: 800,
-                borderRadius: 14, padding: '6px 12px', flexShrink: 0,
-              }}>
-                Call
-              </span>
+            </section>
+            <div className="rp-mt">{cashCard}</div>
+          </div>
+          <div className="rp-mt"><RiderWallet api={api} refreshKey={tripKey} riderName={rider.name} riderMobile={rider.mobile} /></div>
+          <SectionHead title="Pay per delivery" />
+          {!earnings || earnings.history.length === 0 ? (
+            <div className="rp-empty" style={{ marginTop: 0 }}><b>No completed deliveries yet</b><span>Each delivery&apos;s pay will be listed here.</span></div>
+          ) : (
+            <div className="rp-list">
+              {earnings.history.map((h) => (
+                <div key={h.orderId} className="rp-li" style={{ alignItems: 'flex-start' }}>
+                  <span className="rp-li-ic" style={{ background: R.greenSoft, color: R.greenDeep }}>{Icon.rupee(20)}</span>
+                  <div className="rp-li-b">
+                    <div className="rp-li-t">{h.orderNumber || `#${h.orderId}`}</div>
+                    <div className="rp-li-s" style={{ whiteSpace: 'normal' }}>
+                      {when(h.createdAt)}
+                      {h.orderValue != null && ` · order ${money(Number(h.orderValue))}`}
+                      {h.paymentMethod && ` · ${h.paymentMethod === 'cod' ? 'COD' : 'Online'}`}
+                      {h.paymentMethod === 'cod' && Number(h.cashToCollect) > 0 && ` · collected ${money(Number(h.cashToCollect))}`}
+                    </div>
+                    <div className="rp-li-s" style={{ whiteSpace: 'normal' }}>
+                      Fare {money(Number(h.baseFare))}
+                      {Number(h.distancePay) > 0 && ` + distance ${money(Number(h.distancePay))}`}
+                      {Number(h.batchBonus) > 0 && ` + batch ${money(Number(h.batchBonus))}`}
+                      {Number(h.tip) > 0 && ` + tip ${money(Number(h.tip))}`}
+                      {Number(h.bonus) > 0 && ` + bonus ${money(Number(h.bonus))}`}
+                    </div>
+                  </div>
+                  <div className="rp-li-r">{money(Number(h.total) + Number(h.bonus || 0))}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ════════ PROFILE ════════ */}
+      {tab === 'profile' && (
+        <>
+          <section className="rp-prof">
+            <div className="rp-prof-row">
+              <span className="rp-ava">{initial}</span>
+              <div style={{ minWidth: 0 }}>
+                <h1>{rider.name}</h1>
+                <p>{Icon.phone(15)} +91 {rider.mobile}</p>
+                <span className="rp-prof-pill" data-on={shiftOnline ? '1' : '0'}>
+                  <i /> {shiftOnline ? 'Online · accepting orders' : shiftOnline === false ? 'Offline' : 'Signed in'}
+                </span>
+              </div>
+            </div>
+          </section>
+          <div className="rp-pad" style={{ marginTop: -18, position: 'relative' }}>
+            <div className="rp-card">
+              <div className="rp-kv">
+                <div><small>Rider ID</small><b>BT-{String(rider.id).padStart(4, '0')}</b></div>
+                <div><small>Vehicle</small><b>{rider.vehicleNo || '—'}</b></div>
+              </div>
+            </div>
+            <div className="rp-stats">
+              <Stat icon={Icon.check(20)} tint={R.greenDeep} bg={R.greenSoft} label="Delivered" value={completed.length} sub="all time" />
+              <Stat icon={Icon.bag(20)} tint={R.blue} bg={R.blueSoft} label="This week" value={earnings?.week.deliveries ?? 0} sub="deliveries" />
+              <Stat icon={Icon.signal(20)} tint={gpsOn ? R.greenDeep : R.muted} bg={gpsOn ? R.greenSoft : '#F1F3EF'} label="GPS" value={gpsOn ? 'Live' : 'Idle'} sub={gpsOn ? 'sharing' : 'not sharing'} />
+            </div>
+            <div className="rp-card rp-mt">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <span className="rp-row-ic">{Icon.scooter(22)}</span>
+                <div style={{ flex: 1 }}>
+                  <b style={{ fontSize: 16 }}>Keep going, {firstName}!</b>
+                  <div style={{ fontSize: 13, color: R.muted }}>Your hard work keeps every order moving.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <SectionHead title="Support & settings" />
+          <div className="rp-card" style={{ margin: '0 16px' }}>
+            {hasTracker() || inRiderApp() ? (
+              <button type="button" className="rp-row" style={{ width: '100%', background: 'none', border: 0, borderTop: 0, cursor: 'pointer', textAlign: 'left' }} onClick={openAppSettings}>
+                <span className="rp-row-ic">{Icon.pin(22)}</span>
+                <span><b>Location permission</b><small>{gpsDenied ? 'Off: tap to turn it on' : 'Allowed for deliveries'}</small></span>
+                <span className="rp-chev">{Icon.chevron(18)}</span>
+              </button>
+            ) : null}
+            <a className="rp-row" href="/rider/privacy">
+              <span className="rp-row-ic">{Icon.shield(22)}</span>
+              <span><b>Privacy policy</b><small>How your location is used</small></span>
+              <span className="rp-chev">{Icon.chevron(18)}</span>
             </a>
-          )}
-          {/* Bug #17 — riders could only see the address TEXT; the drop-pin
-              location is now viewable on an inline map (no API key needed),
-              alongside turn-by-turn Navigate. */}
-          {o.deliveryLat != null && mapFor === o.id && (
-            <div style={{ borderRadius: 12, overflow: 'hidden', border: `1px solid ${C.line}`, marginBottom: 10 }}>
-              <iframe
-                title={`Customer location for ${o.orderNumber}`}
-                src={`https://maps.google.com/maps?q=${o.deliveryLat},${o.deliveryLng}&z=16&output=embed`}
-                style={{ width: '100%', height: 220, border: 0, display: 'block' }}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-              />
-            </div>
-          )}
-          <div style={{ display: 'grid', gap: 8 }}>
-            {o.deliveryLat != null && (
-              <button
-                style={{ ...btn('#fff', C.greenDeep), border: `1px solid ${C.line}` }}
-                onClick={() => setMapFor((cur) => (cur === o.id ? null : o.id))}
-              >
-                {mapFor === o.id ? '🗺️ Hide customer location' : '🗺️ View customer location on map'}
-              </button>
-            )}
-            {o.deliveryLat != null && (
-              <a
-                href={`https://www.google.com/maps/dir/?api=1&destination=${o.deliveryLat},${o.deliveryLng}`}
-                target="_blank" rel="noreferrer"
-                style={{ ...btn('#fff', C.greenDeep), border: `1px solid ${C.green}`, textAlign: 'center', textDecoration: 'none', display: 'block' }}
-              >
-                🧭 Navigate
-              </a>
-            )}
-            {o.status === 'assigned_to_delivery' && (
-              <button style={btn(C.orange)} disabled={busy}
-                onClick={() => setStatus(o.id, 'out_for_delivery', 'Rider picked up the order')}>
-                📦 Picked up — start delivery
-              </button>
-            )}
-            {o.status === 'out_for_delivery' && (
-              <button style={btn('#7b1fa2')} disabled={busy}
-                onClick={() => setStatus(o.id, 'arriving_soon', 'Rider arriving soon')}>
-                📍 Arriving soon
-              </button>
-            )}
-            {(o.status === 'out_for_delivery' || o.status === 'arriving_soon')
-              && Number((o as any).cashToCollect ?? 0) > 0 && (
-              <button style={btn('#0d47a1')} disabled={busy || qrBusy}
-                onClick={() => showQr(o.id)}>
-                📱 Pay online (UPI QR)
-              </button>
-            )}
-            {(o.status === 'out_for_delivery' || o.status === 'arriving_soon') && (
-              <button style={btn(C.green)} disabled={busy}
-                onClick={() => setStatus(o.id, 'delivered', 'Delivered to customer')}>
-                ✅ Mark delivered
-              </button>
-            )}
+            <a className="rp-row" href="/rider/terms">
+              <span className="rp-row-ic">{Icon.doc(22)}</span>
+              <span><b>Terms of use</b><small>Rules for delivery partners</small></span>
+              <span className="rp-chev">{Icon.chevron(18)}</span>
+            </a>
           </div>
-        </div>
-      ))}
-
-      {mine.length === 0 && (
-        <div style={{ ...card, textAlign: 'center', padding: '22px 14px' }}>
-          <div style={{ fontSize: 26 }}>🛵</div>
-          <div style={{ fontWeight: 800, color: C.ink, marginTop: 6, fontSize: 14 }}>
-            No deliveries assigned yet
+          <div className="rp-pad rp-mt">
+            <button type="button" className="rp-btn danger" style={{ width: '100%', minHeight: 56 }} onClick={logout}>
+              {Icon.logout(20)} Log out
+            </button>
           </div>
-          <div style={{ fontSize: 12.5, color: C.muted, marginTop: 4, lineHeight: 1.5 }}>
-            The kitchen assigns orders to you — they will appear here
-            automatically. Keep this screen open.
-          </div>
-        </div>
+        </>
       )}
 
-      {/* Money comes after the work: incentives and pay & cash below the active orders */}
-      {/* Phase 2: rain banner, target progress, peak bonuses, weekly summary */}
-      <RiderIncentives api={api} refreshKey={tripKey} />
+      <TabBar tab={tab} onTab={(t) => { setTab(t); window.scrollTo({ top: 0 }); }} active={mine.length} />
 
-      {/* Daily pay: what is paid next, cash to hand in (UPI or counter code), UPI ID */}
-      <RiderWallet api={api} refreshKey={tripKey} riderName={rider.name} riderMobile={rider.mobile} />
-
-      {/* #13/#16: completed deliveries history */}
-      <div style={{ margin: '18px 14px 8px', fontWeight: 800, fontSize: 14, color: C.ink }}>
-        Completed deliveries ({completed.length})
-      </div>
-      {completed.length === 0 ? (
-        <div style={{ ...card, color: C.muted, fontSize: 13 }}>No completed deliveries yet.</div>
-      ) : (
-        completed.map((o) => (
-          <div key={o.id} style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-              <b style={{ fontSize: 13.5 }}>{o.orderNumber}</b>
-              <span style={{
-                fontSize: 11, fontWeight: 700, color: '#fff', background: C.green,
-                padding: '2px 9px', borderRadius: 20,
-              }}>Delivered</span>
-            </div>
-            <div style={{ fontSize: 12, color: C.muted }}>
-              📍 {o.deliveryAddress || 'Address on order'}
-            </div>
-            <div style={{ fontSize: 12, color: C.muted, marginTop: 2 }}>
-              Order {money(Number(o.total))}
-              {(o as any).deliveredAt && ` · ${new Date((o as any).deliveredAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
-            </div>
-          </div>
-        ))
-      )}
       {/* ── Doorstep UPI QR ── */}
       {qr && (
         <div style={{
