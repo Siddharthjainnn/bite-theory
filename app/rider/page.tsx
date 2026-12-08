@@ -498,25 +498,41 @@ export default function RiderPage() {
 
   useEffect(() => {
     if ((!awaiting && !offer) || hasTracker()) return; // v1.0.3+ rings natively
+    /* Our order-alert tone on loop (same sound as the app's alarm). If the
+       browser blocks it before the rider has tapped the page once, fall back
+       to the old beep, which retries every 1.5 s. */
+    const tone = new Audio('/sounds/order-alarm.mp3');
+    tone.loop = true;
+    tone.volume = 1;
+    let toneOk = false;
+    tone.play().then(() => { toneOk = true; }).catch(() => { /* blocked until a tap */ });
     let ctx: AudioContext | null = null;
     const beep = () => {
-      try {
-        ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-        void ctx.resume();
-        [0, 0.35].forEach((at) => {
-          const o = ctx!.createOscillator(); const g = ctx!.createGain();
-          o.type = 'square'; o.frequency.value = 880;
-          g.gain.setValueAtTime(0.25, ctx!.currentTime + at);
-          g.gain.exponentialRampToValueAtTime(0.001, ctx!.currentTime + at + 0.3);
-          o.connect(g); g.connect(ctx!.destination);
-          o.start(ctx!.currentTime + at); o.stop(ctx!.currentTime + at + 0.3);
-        });
-        navigator.vibrate?.([400, 200, 400]);
-      } catch { /* audio blocked until the rider taps once */ }
+      navigator.vibrate?.([400, 200, 400]);
+      if (toneOk) return;
+      tone.play().then(() => { toneOk = true; }).catch(() => {
+        try {
+          ctx = ctx || new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+          void ctx.resume();
+          [0, 0.35].forEach((at) => {
+            const o = ctx!.createOscillator(); const g = ctx!.createGain();
+            o.type = 'square'; o.frequency.value = 880;
+            g.gain.setValueAtTime(0.25, ctx!.currentTime + at);
+            g.gain.exponentialRampToValueAtTime(0.001, ctx!.currentTime + at + 0.3);
+            o.connect(g); g.connect(ctx!.destination);
+            o.start(ctx!.currentTime + at); o.stop(ctx!.currentTime + at + 0.3);
+          });
+        } catch { /* audio blocked until the rider taps once */ }
+      });
     };
     beep();
     const t = setInterval(beep, 1500);
-    return () => { clearInterval(t); void (ctx as AudioContext | null)?.close().catch(() => {}); };
+    return () => {
+      clearInterval(t);
+      tone.pause();
+      tone.src = '';
+      void (ctx as AudioContext | null)?.close().catch(() => {});
+    };
   }, [awaiting, offer?.orderId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function answer(orderId: number, accept: boolean, reason?: string) {

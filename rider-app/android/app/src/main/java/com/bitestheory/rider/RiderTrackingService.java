@@ -69,7 +69,10 @@ public class RiderTrackingService extends Service {
     private static final String CH_TRACKING = "bt_tracking";
     private static final String CH_ORDERS = "bt_orders";
     /** alarm sound + repeat; a new id because a channel's sound can't change later */
-    static final String CH_ALARM = "bt_order_alarm_v1";
+    /* v2: our own order-alert sound (res/raw/order_alarm). A channel's sound can't be
+       changed after it is created, so a new sound needs a new channel id. */
+    static final String CH_ALARM = "bt_order_alarm_v2";
+    private static final String CH_ALARM_OLD = "bt_order_alarm_v1";
     /** order alarms use NOTIF_ALARM_BASE + order id, so each can be cancelled */
     static final int NOTIF_ALARM_BASE = 50000;
     /** ring again every 90 s, at most 6 times (about 9 minutes), until answered */
@@ -370,7 +373,7 @@ public class RiderTrackingService extends Service {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+            .setSound(alarmSound())
             .setVibrate(new long[] { 0, 800, 400, 800, 400, 800 })
             .setTimeoutAfter(80_000)
             .setAutoCancel(true)
@@ -393,7 +396,7 @@ public class RiderTrackingService extends Service {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+            .setSound(alarmSound())
             .setVibrate(new long[] { 0, 800, 400, 800, 400, 800 })
             .setTimeoutAfter(80_000)
             .setAutoCancel(true)
@@ -459,6 +462,14 @@ public class RiderTrackingService extends Service {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /** Our order-alert tone, bundled in the app (falls back to the phone's alarm tone). */
+    private Uri alarmSound() {
+        int id = getResources().getIdentifier("order_alarm", "raw", getPackageName());
+        if (id != 0) return Uri.parse("android.resource://" + getPackageName() + "/" + id);
+        Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+        return sound != null ? sound : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
+    }
+
     private void createChannels() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
@@ -475,9 +486,8 @@ public class RiderTrackingService extends Service {
         NotificationChannel alarm = new NotificationChannel(
             CH_ALARM, "New order alarm", NotificationManager.IMPORTANCE_HIGH);
         alarm.setDescription("Rings like an alarm when an order is assigned to you, until you accept or reject it.");
-        Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
-        if (sound == null) sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
-        alarm.setSound(sound, new AudioAttributes.Builder()
+        nm.deleteNotificationChannel(CH_ALARM_OLD); // the old channel with the phone's default alarm tone
+        alarm.setSound(alarmSound(), new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_ALARM)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build());
