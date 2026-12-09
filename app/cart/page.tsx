@@ -18,6 +18,7 @@ import { useFeaturedCoupon } from '../lib/useFeaturedCoupon';
 import StoreClosedBanner from '../components/StoreClosedBanner';
 import { compareFor, useStorefront } from '../lib/storefront';
 import { useBrand } from '../providers/BrandProvider';
+import { AppPrices } from '../components/bt/BtParts';
 
 export default function CartPage() {
   const { products, loading } = useCatalog();
@@ -62,10 +63,7 @@ export default function CartPage() {
     0,
   );
   /* how much more the same dishes cost on Zomato/Swiggy (dishes with app prices only) */
-  const appTop = (p: Product) => {
-    const c = showApps ? compareFor(p, storefront) : null;
-    return c ? Math.max(...c.apps.map((a) => a.price)) : 0;
-  };
+  const appsFor = (p: Product) => (showApps ? compareFor(p, storefront) : null);
   const appSaving = okLines.reduce((s, l) => {
     const c = showApps ? compareFor(l.p, storefront) : null;
     return s + (c ? c.saveUpTo * l.qty : 0);
@@ -255,14 +253,14 @@ export default function CartPage() {
                   <div className="cart-item-name">{p.name}</div>
                   <div className="cart-item-price">
                     <b>{money(effectivePrice(p))}</b>
-                    {hasOffer(p) && !appTop(p) && (
+                    {hasOffer(p) && !appsFor(p) && (
                       <s style={{ color: '#9aa8a0', marginLeft: 6 }}>
                         {money(p.price)}
                       </s>
                     )}
                   </div>
-                  {appTop(p) > 0 && (
-                    <span className="bx-on-apps"><s>{money(appTop(p))}</s> on apps</span>
+                  {appsFor(p) && (
+                    <span className="bx-on-apps"><AppPrices cmp={appsFor(p)} /></span>
                   )}
                   <button
                     className="cart-remove"

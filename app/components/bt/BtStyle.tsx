@@ -70,7 +70,7 @@ html[data-brand="bites-theory"] .bt-app,.bx-app{font-family:'Plus Jakarta Sans',
 .bx-hero-deal{position:relative;margin-top:14px;display:flex;align-items:center;gap:10px;padding:12px;border-radius:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:#fff;text-decoration:none}
 .bx-hero-deal small{display:block;font-size:12px;color:#C8E6C9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bx-hero-deal b{font-size:21px;font-weight:800}
-.bx-hero-deal s{margin-left:8px;font-size:13px;color:#A5C9B5}
+.bx-hero-deal .bx-apps{margin-top:3px}
 .bx-hero-cta{flex:none;height:42px;padding:0 16px;border-radius:12px;background:#fff;color:${BX.ink};font-weight:800;font-size:13.5px;display:flex;align-items:center;gap:6px}
 
 /* sections */
@@ -110,6 +110,12 @@ html[data-brand="bites-theory"] .bt-app,.bx-app{font-family:'Plus Jakarta Sans',
 .bx-price b{font-size:16.5px;font-weight:800;color:${BX.ink}}
 .bx-price s{font-size:12.5px;font-weight:600;color:${BX.soft}}
 .bx-save{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:99px;background:#FEF3C7;color:#92400E;font-size:11px;font-weight:800;white-space:nowrap}
+.bx-apps{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;line-height:1.3}
+.bx-ap{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
+.bx-ap i{font-style:normal;font-weight:800}
+.bx-ap s{font-weight:700;color:${BX.soft}}
+.bx-apps.dark .bx-ap i{color:#C8E6C9}
+.bx-apps.dark .bx-ap s{color:#A5C9B5}
 .bx-macro{font-size:11.5px;font-weight:700;color:${BX.muted}}
 
 /* add / stepper */
@@ -178,13 +184,14 @@ html[data-brand="bites-theory"] .bt-app,.bx-app{font-family:'Plus Jakarta Sans',
 .bx-sheet-d{margin:8px 0 0;font-size:14.5px;line-height:1.6;color:${BX.muted}}
 .bx-rating{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font-size:12.5px;font-weight:800;color:${BX.ink};background:#fff;border:1px solid ${BX.line};padding:4px 9px;border-radius:99px}
 .bx-cmp{margin-top:16px;border-radius:18px;background:#fff;border:1px solid ${BX.line};overflow:hidden}
-.bx-cmp-row{display:flex;align-items:stretch}
-.bx-cmp-row>div{flex:1;padding:14px 16px;min-width:0}
+.bx-cmp-row{display:grid}
+.bx-cmp-row>div{padding:12px 8px;min-width:0;text-align:center}
 .bx-cmp-row>div+div{border-left:1px solid ${BX.line}}
-.bx-cmp small{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;color:${BX.soft};text-transform:uppercase}
-.bx-cmp .ours small{color:${BX.green}}
-.bx-cmp b{display:block;margin-top:3px;font-size:25px;font-weight:800}
-.bx-cmp s{display:block;margin-top:5px;font-size:19px;font-weight:700;color:${BX.soft}}
+.bx-cmp small{display:block;font-size:11.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx-cmp s{display:block;margin-top:4px;font-size:17px;font-weight:700;color:${BX.soft}}
+.bx-cmp .ours{background:#E8F5E9}
+.bx-cmp .ours small{color:${BX.greenInk}}
+.bx-cmp .ours b{display:block;margin-top:2px;font-size:21px;font-weight:800;color:${BX.ink}}
 .bx-cmp-save{background:#FEF3C7;color:#92400E;font-size:13px;font-weight:800;padding:10px 16px;display:flex;align-items:center;gap:8px}
 .bx-macros{margin-top:10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .bx-macros div{border-radius:14px;background:#fff;border:1px solid ${BX.line};padding:10px 4px;text-align:center}
@@ -212,8 +219,7 @@ html[data-brand="bites-theory"] .bt-app,.bx-app{font-family:'Plus Jakarta Sans',
 .bx-cart-save i{width:44px;height:44px;border-radius:12px;background:${BX.amber};color:${BX.ink};display:grid;place-items:center;flex:none}
 .bx-cart-save b{display:block;font-size:16px;font-weight:800}
 .bx-cart-save span{display:block;font-size:12px;color:#C8E6C9;margin-top:2px}
-.bx-on-apps{display:block;margin-top:2px;font-size:11.5px;color:${BX.soft};font-weight:600}
-.bx-on-apps s{color:${BX.soft}}
+.bx-on-apps{display:block;margin-top:3px}
 
 /* laptop: dishes in two columns */
 @media(min-width:1024px){

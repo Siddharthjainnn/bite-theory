@@ -27,7 +27,7 @@ import { posterOf, prefersLessMotion, videoSrc } from '../../lib/media';
 import { useCart } from '../../providers/CartProvider';
 import { useBrand } from '../../providers/BrandProvider';
 import BtStyle from './BtStyle';
-import { DishMeta, DishPhoto, DishRow, Ico, useCompare } from './BtParts';
+import { APP_INK, DishMeta, DishPhoto, DishRow, Ico, useCompare } from './BtParts';
 
 const stars = (n: number) => '★'.repeat(Math.max(0, Math.min(5, n))) + '☆'.repeat(5 - Math.max(0, Math.min(5, n)));
 
@@ -172,7 +172,6 @@ export default function BtDish({
 
   const p = product;
   const cmp = compare(p);
-  const top = cmp ? Math.max(...cmp.apps.map((a) => a.price)) : 0;
   const qty = cart[p.id] || 0;
   const soldOut = p.stockStatus === 'out_of_stock';
   const macros = p.calories > 0 || p.protein > 0 || p.carbs > 0 || p.fat > 0;
@@ -228,14 +227,21 @@ export default function BtDish({
 
           {cmp ? (
             <div className="bx-cmp bx-rise">
-              <div className="bx-cmp-row">
-                <div className="ours">
-                  <small>On {brandName}</small>
+              <div
+                className="bx-cmp-row"
+                role="group"
+                aria-label={`${cmp.apps.map((a) => `${a.name} ${money(a.price)}`).join(', ')}, ${brandName} ${money(effectivePrice(p))}`}
+                style={{ gridTemplateColumns: `repeat(${cmp.apps.length + 1}, minmax(0, 1fr))` }}
+              >
+                {cmp.apps.map((a) => (
+                  <div key={a.key} aria-hidden="true">
+                    <small style={{ color: APP_INK[a.key] }}>{a.name}</small>
+                    <s>{money(a.price)}</s>
+                  </div>
+                ))}
+                <div className="ours" aria-hidden="true">
+                  <small>Order here</small>
                   <b>{money(effectivePrice(p))}</b>
-                </div>
-                <div>
-                  <small>On {cmp.apps.map((a) => a.name).join(' / ')}</small>
-                  <s>{money(top)}</s>
                 </div>
               </div>
               <div className="bx-cmp-save">{Ico.tag(16)} You save {money(cmp.saveUpTo)} by ordering direct</div>

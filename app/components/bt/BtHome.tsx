@@ -16,7 +16,7 @@ import { useLanding } from '../../lib/useLanding';
 import { useBrand } from '../../providers/BrandProvider';
 import { useMenu } from '../MenuProvider';
 import NotificationBell from '../NotificationBell';
-import { CategoryIcon, DishCard, DishRow, Ico, shortCat, useCompare } from './BtParts';
+import { AppPrices, CategoryIcon, DishCard, DishRow, Ico, shortCat, useCompare } from './BtParts';
 
 const BUDGET = 100;
 const MEAL_MIN = 50;
@@ -226,7 +226,8 @@ export default function BtHome({
               <Link href={`/product/${hero.p.id}`} className="bx-hero-deal bx-press">
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <small>{hero.p.name}</small>
-                  <span><b>{money(effectivePrice(hero.p))}</b><s>{money(Math.max(...hero.c.apps.map((a) => a.price)))} on apps</s></span>
+                  <b>{money(effectivePrice(hero.p))}</b>
+                  <AppPrices cmp={hero.c} dark />
                 </span>
                 <span className="bx-hero-cta">Order now {Ico.arrow(14)}</span>
               </Link>

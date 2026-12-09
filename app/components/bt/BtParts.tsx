@@ -68,13 +68,30 @@ export function useCompare() {
   return useCallback((p: Product): PriceComparison | null => compareFor(p, storefront), [storefront]);
 }
 
-/** "₹97  ₹139 on apps" — falls back to the offer price strike when no app price is known. */
-export function Price({ p, cmp, short = false }: { p: Product; cmp: PriceComparison | null; short?: boolean }) {
-  const top = cmp ? Math.max(...cmp.apps.map((a) => a.price)) : 0;
+/** Our price; the old price struck through only when there are no app prices to compare. */
+export function Price({ p, cmp }: { p: Product; cmp: PriceComparison | null }) {
   return (
     <span className="bx-price">
       <b>{money(effectivePrice(p))}</b>
-      {cmp ? <s>{money(top)}{short ? '' : ' on apps'}</s> : hasOffer(p) ? <s>{money(p.price)}</s> : null}
+      {!cmp && hasOffer(p) ? <s>{money(p.price)}</s> : null}
+    </span>
+  );
+}
+
+/* app names in a darker shade of each app's colour, so they read on white */
+export const APP_INK: Record<string, string> = { zomato: '#CB202D', swiggy: '#C2410C', toing: '#BE185D' };
+
+/** "Zomato ₹139 · Swiggy ₹139 · Toing ₹129" — each app's own price, struck through. */
+export function AppPrices({ cmp, dark = false }: { cmp: PriceComparison | null; dark?: boolean }) {
+  if (!cmp) return null;
+  return (
+    <span className={`bx-apps ${dark ? 'dark' : ''}`} aria-label={`On ${cmp.apps.map((a) => `${a.name} ${money(a.price)}`).join(', ')}`}>
+      {cmp.apps.map((a) => (
+        <span key={a.key} className="bx-ap" aria-hidden="true">
+          <i style={dark ? undefined : { color: APP_INK[a.key] }}>{a.name}</i>
+          <s>{money(a.price)}</s>
+        </span>
+      ))}
     </span>
   );
 }
@@ -132,13 +149,12 @@ export function DishRow({ p, cmp }: { p: Product; cmp: PriceComparison | null })
         <h3 className="bx-row-name">
           <Link href={`/product/${p.id}`}>{p.name}</Link>
         </h3>
-        <Price p={p} cmp={cmp} />
-        {(cmp || macros) && (
-          <div className="bx-meta">
-            <SavePill cmp={cmp} />
-            {macros && <span className="bx-macro">{macros}</span>}
-          </div>
-        )}
+        <div className="bx-meta">
+          <Price p={p} cmp={cmp} />
+          <SavePill cmp={cmp} />
+        </div>
+        <AppPrices cmp={cmp} />
+        {macros && <span className="bx-macro">{macros}</span>}
         {p.description && <p className="bx-row-d">{p.description}</p>}
       </div>
       <div className={`bx-row-m ${img ? '' : 'noimg'}`}>
@@ -170,9 +186,10 @@ export function DishCard({ p, cmp }: { p: Product; cmp: PriceComparison | null }
           <h3 className="bx-card-name"><Link href={`/product/${p.id}`}>{p.name}</Link></h3>
         </div>
         <div className="bx-meta">
-          <Price p={p} cmp={cmp} short />
+          <Price p={p} cmp={cmp} />
           <SavePill cmp={cmp} />
         </div>
+        <AppPrices cmp={cmp} />
         <div className="bx-card-f"><DishAction p={p} /></div>
       </div>
     </article>
