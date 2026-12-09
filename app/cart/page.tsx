@@ -16,6 +16,8 @@ import { Product, money, catEmoji, effectivePrice, hasOffer, C } from '../lib/bi
 import { useStoreSettings } from '../lib/useStoreSettings';
 import { useFeaturedCoupon } from '../lib/useFeaturedCoupon';
 import StoreClosedBanner from '../components/StoreClosedBanner';
+import { compareFor, useStorefront } from '../lib/storefront';
+import { useBrand } from '../providers/BrandProvider';
 
 export default function CartPage() {
   const { products, loading } = useCatalog();
@@ -25,6 +27,9 @@ export default function CartPage() {
   const router = useRouter();
   const [placing, setPlacing] = useState(false);
   const { settings, status: storeStatus } = useStoreSettings();
+  const { storefront } = useStorefront();
+  /* the app-price comparison is styled for Bites Theory (components/bt/BtStyle) */
+  const showApps = useBrand().slug !== 'pearl-platter';
 
   const lines = useMemo(() => {
     return Object.entries(cart)
@@ -56,6 +61,16 @@ export default function CartPage() {
     (s, l) => s + (hasOffer(l.p) ? (l.p.price - l.p.offerPrice) * l.qty : 0),
     0,
   );
+  /* how much more the same dishes cost on Zomato/Swiggy (dishes with app prices only) */
+  const appTop = (p: Product) => {
+    const c = showApps ? compareFor(p, storefront) : null;
+    return c ? Math.max(...c.apps.map((a) => a.price)) : 0;
+  };
+  const appSaving = okLines.reduce((s, l) => {
+    const c = showApps ? compareFor(l.p, storefront) : null;
+    return s + (c ? c.saveUpTo * l.qty : 0);
+  }, 0);
+  const appNames = [...new Set(okLines.flatMap((l) => compareFor(l.p, storefront)?.apps.map((a) => a.name) || []))];
   const freeDelivery = subtotal >= settings.freeDeliveryAbove || subtotal === 0;
   const delivery = freeDelivery ? 0 : settings.deliveryCharge;
   const total = subtotal + delivery;
@@ -159,6 +174,18 @@ export default function CartPage() {
               </div>
             )}
 
+            {appSaving > 0 && (
+              <div className="bx-cart-save" role="status">
+                <i aria-hidden="true">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12 12 20 4 12V4h8z" /><circle cx="8.5" cy="8.5" r="1.5" /></svg>
+                </i>
+                <div>
+                  <b>You’re saving {money(appSaving)}</b>
+                  <span>vs ordering the same food on {appNames.join(' / ') || 'food apps'}</span>
+                </div>
+              </div>
+            )}
+
             <div className="cart-listhead">
               <span>{lines.reduce((a, l) => a + l.qty, 0) + thalis.length} item(s) in cart</span>
               <button
@@ -228,12 +255,15 @@ export default function CartPage() {
                   <div className="cart-item-name">{p.name}</div>
                   <div className="cart-item-price">
                     <b>{money(effectivePrice(p))}</b>
-                    {hasOffer(p) && (
+                    {hasOffer(p) && !appTop(p) && (
                       <s style={{ color: '#9aa8a0', marginLeft: 6 }}>
                         {money(p.price)}
                       </s>
                     )}
                   </div>
+                  {appTop(p) > 0 && (
+                    <span className="bx-on-apps"><s>{money(appTop(p))}</s> on apps</span>
+                  )}
                   <button
                     className="cart-remove"
                     onClick={() => remove(p.id)}

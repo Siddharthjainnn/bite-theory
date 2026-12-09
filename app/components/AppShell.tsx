@@ -4,6 +4,7 @@ import { ReactNode } from 'react';
 import GlobalStyle from './GlobalStyle';
 import BottomNav from './BottomNav';
 import PearlStyle from './pearl/PearlStyle';
+import BtStyle from './bt/BtStyle';
 import { useBrand } from '../providers/BrandProvider';
 
 /**
@@ -25,7 +26,7 @@ export default function AppShell({
   return (
     <>
       <GlobalStyle />
-      {pearl && <PearlStyle />}
+      {pearl ? <PearlStyle /> : <BtStyle />}
       <div className="bt-stage">
         <main className="bt-app">
           {header}

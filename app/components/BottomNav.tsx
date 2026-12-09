@@ -3,13 +3,12 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCart } from '../providers/CartProvider';
-import { useBrand } from '../providers/BrandProvider';
 
-/* Pearl Platter: line icons in place of emoji */
+/* line icons (both brands) */
 const line = (d: React.ReactNode) => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 );
-const PP_ICONS: Record<string, React.ReactNode> = {
+const ICONS: Record<string, React.ReactNode> = {
   '/': line(<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />),
   '/menu': line(<path d="M4 6h16M4 12h16M4 18h10" />),
   '/cart': line(<><path d="M6 7h12l-1 13H7z" /><path d="M9 7a3 3 0 0 1 6 0" /></>),
@@ -28,7 +27,6 @@ const TABS = [
 export default function BottomNav() {
   const pathname = usePathname() || '/';
   const { count } = useCart();
-  const pearl = useBrand().slug === 'pearl-platter';
 
   return (
     <nav className="bt-nav">
@@ -41,7 +39,7 @@ export default function BottomNav() {
             className={`bt-nav-i ${on ? 'on' : ''}`}
           >
             <span className="bt-nav-ic">
-              {pearl ? PP_ICONS[t.href] : t.icon}
+              {ICONS[t.href] || t.icon}
               {t.href === '/cart' && count > 0 && (
                 <em className="bt-nav-badge">{count}</em>
               )}

@@ -88,7 +88,7 @@ export const BRANDS: Record<BrandSlug, BrandConfig> = {
       mint: '#CFE3D6', addBorder: '#C9DED0', amberInk: '#8A4206',
     },
     displayFont: null,
-    fontHref: null,
+    fontHref: 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
     seo: {
       title: 'Bites Theory — Healthy Meals & Protein Thali Delivery in Indore',
       titleTemplate: '%s | Bites Theory',
