@@ -27,12 +27,13 @@ const PING_MS = 15000;
 const REFRESH_MS = 12000;
 const LS_RIDER = 'bt_rider_v1';
 
-/** straight-line km between two points, one decimal */
+/** approximate ROAD km between two points, one decimal: the straight line
+ *  × the city's detour factor (1.4, same as the server) — riders drive roads */
 function kmFrom(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
   const R = 6371, rad = (d: number) => (d * Math.PI) / 180;
   const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2
     + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 10) / 10;
+  return Math.round(2 * R * Math.asin(Math.sqrt(x)) * 1.4 * 10) / 10;
 }
 /* Google Play: riders must see and accept the location disclosure once,
    before the app asks Android for location. */
@@ -1183,7 +1184,7 @@ export default function RiderPage() {
                     <div style={{ color: C.muted, fontSize: 12.5, marginTop: 2 }}>{offer.pickup.address}</div>
                   )}
                   {myPos && offer.pickup.lat != null && offer.pickup.lng != null && (
-                    <span style={{ color: C.muted }}> · {kmFrom(myPos, { lat: offer.pickup.lat, lng: offer.pickup.lng })} km from you</span>
+                    <span style={{ color: C.muted }}> · ~{kmFrom(myPos, { lat: offer.pickup.lat, lng: offer.pickup.lng })} km from you</span>
                   )}
                 </div>
               )}

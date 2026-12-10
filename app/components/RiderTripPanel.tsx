@@ -44,11 +44,15 @@ export type RiderTrip = {
   customerWaitMin?: number;
 };
 
+/* Riders drive roads, not straight lines: the live gap from the phone is the
+   straight line × the city's detour factor (same 1.4 the server uses), shown
+   as "~" because it is an estimate until Maps has the route. */
+const ROAD_FACTOR = 1.4;
 const kmBetween = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => {
   const R = 6371, rad = (d: number) => (d * Math.PI) / 180;
   const x = Math.sin(rad(b.lat - a.lat) / 2) ** 2
     + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(x));
+  return 2 * R * Math.asin(Math.sqrt(x)) * ROAD_FACTOR;
 };
 const ISSUES: { kind: string; label: string }[] = [
   { kind: 'wrong_address', label: 'Wrong / unclear address' },
@@ -199,7 +203,7 @@ export default function RiderTripPanel({
               <div className="rtp-task-b">
                 {partner && <span className="rtp-partner">Partner parcel</span>}
                 <b>{store?.name || 'Kitchen'}</b>
-                {kmToStore != null && <span> · {kmToStore} km away</span>}
+                {kmToStore != null && <span> · ~{kmToStore} km away</span>}
                 {store?.address && <div className="rtp-addr">{store.address}</div>}
               </div>
               <div className="rtp-acts">
@@ -233,7 +237,7 @@ export default function RiderTripPanel({
                 <b>{nextStop.customerName}</b> · {nextStop.orderNumber}
                 {' '}<BrandBadge name={nextStop.brand} onlyOther />
                 {pos && nextStop.lat != null && nextStop.lng != null && phase === 3 && (
-                  <span> · {Math.round(kmBetween(pos, { lat: nextStop.lat, lng: nextStop.lng }) * 10) / 10} km away</span>
+                  <span> · ~{Math.round(kmBetween(pos, { lat: nextStop.lat, lng: nextStop.lng }) * 10) / 10} km away</span>
                 )}
                 {nextStop.address && <div className="rtp-addr">{nextStop.address}</div>}
                 {nextStop.landmark && <div className="rtp-addr">Landmark: {nextStop.landmark}</div>}
