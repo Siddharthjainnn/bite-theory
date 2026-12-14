@@ -146,7 +146,6 @@ function billBody(b: PosBill, cfg: InvoiceConfig, duplicate: boolean): string {
     <div class="center" style="font-weight:900;letter-spacing:1px;">${gst ? 'TAX INVOICE' : 'BILL'}</div>
     <div class="meta"><b>Bill No:</b> ${esc(b.billNo)}</div>
     <div class="meta"><b>Date:</b> ${esc(b.backdated ? billDateOf(b.businessDate) : dateTimeOf(b.createdAt))}</div>
-    ${b.backdated ? `<div class="meta">Entered on ${esc(dateTimeOf(b.createdAt))}</div>` : ''}
     ${b.cashierName ? `<div class="meta"><b>Cashier:</b> ${esc(b.cashierName)}</div>` : ''}
     ${customer}
     <hr class="rule">
