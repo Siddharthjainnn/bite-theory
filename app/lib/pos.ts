@@ -30,6 +30,8 @@ export interface NewBill {
   orderType: 'takeaway' | 'dine_in';
   customerName?: string; customerMobile?: string; note?: string;
   discount?: { type: 'flat' | 'percent'; value: number; reason?: string };
+  /** YYYY-MM-DD; leave out for today (an earlier day for a bill entered late) */
+  billDate?: string;
 }
 export interface OutletPriceRow {
   productId: number; name: string; status: string; isVeg: boolean | null;

@@ -43,6 +43,8 @@ export interface PosBill {
   status: 'paid' | 'cancelled';
   cancelReason?: string | null; cancelledAt?: string | null; cancelledBy?: string | null;
   cashierName?: string | null; printCount: number; createdAt: string;
+  /** keyed in on a later day than its bill date (a missed bill entered late) */
+  backdated?: boolean;
   items: PosBillItem[];
 }
 
@@ -87,6 +89,11 @@ function stamps(b: PosBill, duplicate: boolean): string {
 }
 
 /** Kitchen order ticket: token, type, dishes and quantities, note. No prices. */
+/** The bill's own date: "12 Dec 2026" (from the business day, so a late entry shows its real day). */
+const billDateOf = (ymd: string) => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-IN', {
+  day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC',
+});
+
 function kotBody(b: PosBill, duplicate: boolean, copy?: string): string {
   const items = b.items.map((it) => `
       <div class="kot-item"><span class="qtybox">${it.quantity}</span>${esc(it.name)}</div>`).join('');
@@ -97,7 +104,7 @@ function kotBody(b: PosBill, duplicate: boolean, copy?: string): string {
     </div>
     ${tokenBlock(b)}
     ${stamps(b, duplicate)}
-    <div class="center meta">${esc(timeOf(b.createdAt))} &middot; Bill ${esc(b.billNo)}</div>
+    <div class="center meta">${esc(b.backdated ? billDateOf(b.businessDate) : timeOf(b.createdAt))} &middot; Bill ${esc(b.billNo)}</div>
     <hr class="rule-solid">
     ${items}
     <hr class="rule-solid">
@@ -138,7 +145,8 @@ function billBody(b: PosBill, cfg: InvoiceConfig, duplicate: boolean): string {
     <hr class="rule">
     <div class="center" style="font-weight:900;letter-spacing:1px;">${gst ? 'TAX INVOICE' : 'BILL'}</div>
     <div class="meta"><b>Bill No:</b> ${esc(b.billNo)}</div>
-    <div class="meta"><b>Date:</b> ${esc(dateTimeOf(b.createdAt))}</div>
+    <div class="meta"><b>Date:</b> ${esc(b.backdated ? billDateOf(b.businessDate) : dateTimeOf(b.createdAt))}</div>
+    ${b.backdated ? `<div class="meta">Entered on ${esc(dateTimeOf(b.createdAt))}</div>` : ''}
     ${b.cashierName ? `<div class="meta"><b>Cashier:</b> ${esc(b.cashierName)}</div>` : ''}
     ${customer}
     <hr class="rule">

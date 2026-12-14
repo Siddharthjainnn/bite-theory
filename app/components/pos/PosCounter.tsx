@@ -36,6 +36,9 @@ function saveOutlet(id: number) {
 }
 const timeOf = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true });
 const dayLabel = (ymd: string) => new Date(ymd + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+/** today's date in India, YYYY-MM-DD (until the day strip has loaded) */
+const istToday = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const daysBefore = (ymd: string, n: number) => new Date(Date.parse(ymd + 'T00:00:00Z') - n * 86_400_000).toISOString().slice(0, 10);
 
 type Line = { item: PosMenuItem; qty: number };
 
@@ -61,6 +64,10 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
   const [discType, setDiscType] = useState<'flat' | 'percent'>('percent');
   const [discValue, setDiscValue] = useState('');
   const [discReason, setDiscReason] = useState('');
+  /* bill date: '' = today; an earlier day to enter a missed bill (stays until "Back to today") */
+  const [billDate, setBillDate] = useState('');
+  const today = stats?.date || istToday();
+  const backDate = billDate && billDate < today ? billDate : '';
   const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
   const [last, setLast] = useState<PosBill | null>(null);
@@ -101,7 +108,7 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
   }, [outletId, api]);
 
   /* a fresh idempotency key whenever the bill being built changes */
-  useEffect(() => { ref.current = newClientRef(); }, [cart, pay, type, custName, custMobile, note, discType, discValue]);
+  useEffect(() => { ref.current = newClientRef(); }, [cart, pay, type, custName, custMobile, note, discType, discValue, backDate]);
 
   const shown = useMemo(() => {
     let list = menu?.items || [];
@@ -155,12 +162,14 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
         customerMobile: mobile || undefined,
         note: note.trim() || undefined,
         discount: disc ? { ...disc, reason: discReason.trim() || undefined } : undefined,
+        billDate: backDate || undefined,
       });
       setLast(b);
-      setStats((s) => (s ? { ...s, bills: s.bills + 1, sales: s.sales + b.total, lastToken: b.token } : s));
+      /* the strip counts today; a bill dated an earlier day goes to that day */
+      if (!b.backdated) setStats((s) => (s ? { ...s, bills: s.bills + 1, sales: s.sales + b.total, lastToken: b.token } : s));
       reset(); setQ('');
       if (what !== 'none') void print(b, what);
-      showToast(`Token ${b.tokenLabel} · ${rs(b.total)} saved`);
+      showToast(`Token ${b.tokenLabel} · ${rs(b.total)} saved${b.backdated ? ` · dated ${dayLabel(b.businessDate)}` : ''}`);
       searchRef.current?.focus();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save the bill');
@@ -168,7 +177,7 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
       if (e instanceof Error && /not on sale/i.test(e.message)) void loadMenu(outletId);
     } finally { setBusy(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [outletId, cart, busy, custMobile, custName, pay, type, note, discType, discValue, discReason, showDisc, api, print, showToast, loadMenu]);
+  }, [outletId, cart, busy, custMobile, custName, pay, type, note, discType, discValue, discReason, showDisc, backDate, api, print, showToast, loadMenu]);
 
   /* ── keyboard ── */
   useEffect(() => {
@@ -305,6 +314,22 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
             </div>
           )}
 
+          <div className={`pos-date ${backDate ? 'late' : ''}`}>
+            <label>
+              <span>Bill date</span>
+              <input type="date" value={billDate || today} max={today} min={daysBefore(today, 30)}
+                onChange={(e) => setBillDate(e.target.value && e.target.value < today ? e.target.value : '')} />
+            </label>
+            {backDate
+              ? <button className="pos-mini" onClick={() => setBillDate('')}>Back to today</button>
+              : <span className="pos-date-today">Today</span>}
+          </div>
+          {backDate && (
+            <div className="pos-late" role="status">
+              Billing for <b>{dayLabel(backDate)}</b>. This date prints on the bill, and the sale counts in that day&apos;s report.
+            </div>
+          )}
+
           <div className="pos-seg" role="group" aria-label="Order type">
             <button className={type === 'takeaway' ? 'on' : ''} onClick={() => setType('takeaway')}>🛍️ Takeaway</button>
             <button className={type === 'dine_in' ? 'on' : ''} onClick={() => setType('dine_in')}>🍽️ Dine in</button>
@@ -361,7 +386,7 @@ export default function PosCounter({ api, showToast }: { api: PosApi; showToast:
           )}
 
           <button className="pos-go pos-press" disabled={!cart.length || busy || !outletId} onClick={() => checkout(mode)}>
-            {busy ? 'Saving…' : `🖨️ Print ${PRINT_LABEL[mode]} · ${rs(t.total)}`}
+            {busy ? 'Saving…' : `🖨️ Print ${PRINT_LABEL[mode]} · ${rs(t.total)}${backDate ? ` · ${dayLabel(backDate)}` : ''}`}
             <small>F9</small>
           </button>
           <div className="pos-alt">
@@ -479,6 +504,7 @@ function BillsDrawer({ api, outletId, onClose, showToast, onPrint, onChanged }: 
                     {rs(b.total)} · {b.paymentMethod.toUpperCase()}
                     {b.status === 'cancelled' && <span className="pos-xtag">CANCELLED</span>}
                     {b.printCount > 1 && <span className="pos-rtag">printed {b.printCount}×</span>}
+                    {b.backdated && <span className="pos-rtag" title={`Entered ${new Date(b.createdAt).toLocaleString('en-IN')}`}>entered late</span>}
                   </span>
                   <span style={{ display: 'block', fontSize: 12, color: C.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {timeOf(b.createdAt)} · {b.billNo} · {b.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}
@@ -629,6 +655,12 @@ const POS_CSS = `
 .pos-bmain { display:flex; gap:10px; align-items:center; width:100%; padding:9px 10px; background:none; border:none; font:inherit; cursor:pointer; }
 .pos-btok { background:${C.dark}; color:#fff; border-radius:9px; padding:6px 8px; font-weight:900; font-size:17px; font-variant-numeric:tabular-nums; min-width:52px; text-align:center; }
 .pos-xtag { margin-left:6px; font-size:10.5px; color:#fff; background:${RED}; border-radius:5px; padding:1px 5px; vertical-align:middle; }
+.pos-date { display:flex; align-items:center; gap:8px; justify-content:space-between; }
+.pos-date label { display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:${C.muted}; }
+.pos-date input { font:inherit; font-size:13.5px; font-weight:700; color:${C.dark}; padding:6px 8px; border-radius:9px; border:1px solid ${C.line}; background:#fff; }
+.pos-date.late input { border-color:#D97706; background:#FFFBEB; }
+.pos-date-today { font-size:12px; font-weight:800; color:${C.muted}; }
+.pos-late { font-size:12.5px; line-height:1.4; color:#92400E; background:#FEF3C7; border:1px solid #FCD34D; border-radius:10px; padding:8px 10px; }
 .pos-rtag { margin-left:6px; font-size:10.5px; color:${C.muted}; border:1px solid ${C.line}; border-radius:5px; padding:0 5px; vertical-align:middle; }
 .pos-bmore { padding:4px 12px 12px 72px; display:grid; gap:3px; }
 @media (max-width: 520px) { .pos-bmore { padding-left:12px; } }
